@@ -30,9 +30,9 @@ export default function PasswordReset({ api, basePath, onCancel }) {
         return
       }
       if (data.reset_link) {
-        const developmentToken = new URL(data.reset_link).searchParams.get('reset')
-        setToken(developmentToken || '')
-        setMessage('Email is not configured. Continue below to use the local development reset link.')
+        const resetToken = new URL(data.reset_link).searchParams.get('reset')
+        setToken(resetToken || '')
+        setMessage('Email delivery is unavailable right now. Continue below to choose a new password.')
       } else {
         setMessage(data.message)
       }
