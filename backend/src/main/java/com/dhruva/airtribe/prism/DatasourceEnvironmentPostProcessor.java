@@ -262,6 +262,11 @@ public class DatasourceEnvironmentPostProcessor implements EnvironmentPostProces
             params.putIfAbsent("connectTimeout", "10");
             params.putIfAbsent("socketTimeout", "60");
             params.putIfAbsent("ApplicationName", "prism-gateway");
+            // Nile accepts simple queries but rejects the Parse messages emitted by
+            // PostgreSQL JDBC's extended query mode. Keep every resolved endpoint on
+            // the simple protocol and never request named server-side statements.
+            params.putIfAbsent("preferQueryMode", "simple");
+            params.putIfAbsent("prepareThreshold", "0");
             String ref = projectRef(host);
             if (ref == null && username != null && username.startsWith("postgres.")) {
                 String fromUser = username.substring("postgres.".length());
@@ -282,6 +287,8 @@ public class DatasourceEnvironmentPostProcessor implements EnvironmentPostProces
             params.put("connectTimeout", "10");
             params.put("socketTimeout", "60");
             params.put("ApplicationName", "prism-gateway");
+            params.put("preferQueryMode", "simple");
+            params.put("prepareThreshold", "0");
             return new Endpoint(host, port, database, params, null, null, ref);
         }
 
