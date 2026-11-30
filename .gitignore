@@ -45,6 +45,9 @@ frontend/node_modules/
 frontend/dist/
 *.class
 
+# --- Cloudflare Wrangler local state ---
+.wrangler/
+
 # --- Frontend local env ---
 frontend/.env*
 !frontend/.env.example
