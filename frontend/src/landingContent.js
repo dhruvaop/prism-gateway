@@ -100,7 +100,7 @@ export const PRICING_PLANS = [
   {
     key: 'pro',
     name: 'Pro',
-    price: '₹1,499',
+    price: '₹499',
     cadence: '/ month',
     description: 'For individuals and small teams shipping AI features every week.',
     points: ['Unlimited Prism Chat', 'Higher usage limits', 'Priority routing'],
@@ -110,7 +110,7 @@ export const PRICING_PLANS = [
   {
     key: 'enterprise',
     name: 'Enterprise',
-    price: '₹11,999',
+    price: '₹1,999',
     cadence: '/ month',
     description: 'For teams that need custom routing, volume billing, and support.',
     points: ['Custom provider policy', 'Volume billing', 'Dedicated support'],

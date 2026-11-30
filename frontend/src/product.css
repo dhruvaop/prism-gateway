@@ -136,6 +136,33 @@ section[id] {
   filter: blur(40px);
 }
 
+.billing-provisioning {
+  flex-wrap: wrap;
+}
+
+.billing-provisioning p {
+  max-width: 780px;
+  line-height: 1.6;
+}
+
+.billing-provisioning .primary-btn {
+  margin-left: auto;
+}
+
+.billing-provision-btn {
+  margin-top: 6px;
+  height: 22px;
+  padding: 0 8px;
+  font-size: 8px;
+}
+
+@media (max-width: 700px) {
+  .billing-provisioning .primary-btn {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

@@ -1,0 +1,66 @@
+.user-edit-modal {
+  width: min(100%, 560px);
+}
+
+.user-edit-form {
+  display: grid;
+  gap: 12px;
+}
+
+.user-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.user-edit-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #8290a5;
+  font: 8px 'DM Mono', monospace;
+  letter-spacing: 0.5px;
+}
+
+.user-edit-form input,
+.user-edit-form select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #29364a;
+  border-radius: 6px;
+  background: #0d1521;
+  color: #dce5f1;
+  outline: none;
+  font: 11px 'DM Sans', sans-serif;
+}
+
+.user-edit-form input:focus,
+.user-edit-form select:focus {
+  border-color: #8378e8;
+}
+
+.user-edit-optional {
+  color: #66738a;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.user-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+@media (max-width: 560px) {
+  .user-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .user-edit-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}

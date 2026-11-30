@@ -3,6 +3,7 @@ import { ArrowUp, BookOpen, Brain, Check, ChevronDown, Code2, Copy, Globe2, KeyR
 import PasswordReset from '../PasswordReset.jsx'
 import Logo from '../Logo.jsx'
 import { GOOGLE_CLIENT_ID, renderGoogleButton } from '../googleAuth.js'
+import { chatAllowlist, chatCanVerify } from './chatUser.js'
 import { redactModelDetails } from './redact.js'
 
 const API = import.meta.env.VITE_API_URL ?? ''
@@ -87,9 +88,10 @@ export default function ChatApp() {
     if (pane) pane.scrollTop = pane.scrollHeight
   }, [conversation, busy, thinking])
 
-  const allowed = useMemo(() => {
-    try { return Array.isArray(user?.model_allowlist) ? user.model_allowlist : JSON.parse(user?.model_allowlist || '[]') } catch { return [] }
-  }, [user])
+  const allowed = useMemo(() => chatAllowlist(user), [user])
+  const canVerify = useMemo(() => chatCanVerify(user), [user])
+
+  useEffect(() => { if (!canVerify) setVerify(false) }, [canVerify])
 
   function clearSession() {
     sessionStorage.removeItem('prism_chat_token')
@@ -113,6 +115,7 @@ export default function ChatApp() {
     setKeysError('')
     setKeysNotice('')
     setGoogleBusy(false)
+    setVerify(false)
     setServedBy('')
     setTaskStatus(null)
     setPrompt('')
@@ -138,7 +141,7 @@ export default function ChatApp() {
     const [me, list, usage, status] = await Promise.all([api('/app/me'), api('/app/conversations'), api('/app/usage'), api('/app/billing/status').catch(() => null)])
     setUser({ ...me.user, usage: usage.usage })
     setBilling(status)
-    let models=me.user?.model_allowlist||[];if(typeof models==='string'){try{models=JSON.parse(models)}catch{models=[]}}setModel(current=>models.includes(current)?current:models.includes('auto')?'auto':models[0]||'auto')
+    const models=chatAllowlist(me.user);setModel(current=>models.includes(current)?current:models.includes('auto')?'auto':models[0]||'auto')
     setConversations(list.conversations || [])
   }
 
@@ -448,7 +451,7 @@ export default function ChatApp() {
         const StatusIcon = statusConfig?.icon
         return <article className={`chat-message ${m.role}`} key={`${i}-${m.role}`}><div className="message-avatar">{m.role === 'assistant' ? <WandSparkles size={15}/> : user?.name?.[0]}</div><div className="message-body">{statusConfig && <div className={`chat-task-status ${taskStatus.active ? 'active' : 'done'}`} role="status"><StatusIcon size={13}/><span><b>{taskStatus.active ? statusConfig.active : statusConfig.done}</b>{taskStatus.type === 'web_search' && taskStatus.query && <em>“{taskStatus.query}”</em>}</span>{taskStatus.active && <span className="chat-task-dots" aria-hidden="true"><span/><span/><span/></span>}</div>}<div className="message-text">{content || (pending ? (taskStatus?.active ? null : thinking ? <span className="chat-thinking">Thinking…</span> : <LoaderCircle className="chat-spin" size={16}/>) : '')}</div>{last && m.role === 'assistant' && servedBy && <div className="chat-provider">Served by · model details hidden</div>}</div></article>
       })}</div>
-      <form className="chat-composer" onSubmit={send}><textarea ref={composerRef} rows="3" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Ask anything — web search, reasoning, code, or a quick question…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e) } }}/><div className="chat-composer-bottom"><span className="token-estimate">{estimatedTokens ? `~${estimatedTokens} prompt tokens` : 'Enter to send · Shift+Enter for a new line'}</span><label className={!verify ? 'verify-disabled' : ''}><input type="checkbox" checked={verify} onChange={e => setVerify(e.target.checked)} disabled={!JSON.parse(user?.verify_models || '[]').length}/> <ShieldCheck size={13}/> Verify answer</label><button disabled={busy || !prompt.trim()}>{busy ? <LoaderCircle className="chat-spin" size={16}/> : <ArrowUp size={17}/>}</button></div></form>
+      <form className="chat-composer" onSubmit={send}><textarea ref={composerRef} rows="3" value={prompt} onChange={e => setPrompt(e.target.value)} placeholder="Ask anything — web search, reasoning, code, or a quick question…" onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e) } }}/><div className="chat-composer-bottom"><span className="token-estimate">{estimatedTokens ? `~${estimatedTokens} prompt tokens` : 'Enter to send · Shift+Enter for a new line'}</span><label className={!verify ? 'verify-disabled' : ''}><input type="checkbox" checked={verify} onChange={e => setVerify(e.target.checked)} disabled={!canVerify}/> <ShieldCheck size={13}/> Verify answer</label><button disabled={busy || !prompt.trim()}>{busy ? <LoaderCircle className="chat-spin" size={16}/> : <ArrowUp size={17}/>}</button></div></form>
       {error && <div className="chat-error chat-error-float">{error}<button onClick={() => setError('')}>×</button></div>}
       <footer className="chat-disclaimer"><Check size={12}/> Responses can be inaccurate. Check important details.</footer>
     </section>
