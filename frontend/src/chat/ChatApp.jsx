@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, BookOpen, Brain, Check, ChevronDown, Code2, Copy, Globe2, KeyRound, LoaderCircle, Lock, LogOut, MessageSquarePlus, RefreshCw, ShieldCheck, Sparkles, Trash2, WandSparkles, X, Zap } from 'lucide-react'
 import PasswordReset from '../PasswordReset.jsx'
+import Logo from '../Logo.jsx'
 import { GOOGLE_CLIENT_ID, renderGoogleButton } from '../googleAuth.js'
 import { redactModelDetails } from './redact.js'
 
@@ -178,6 +179,7 @@ export default function ChatApp() {
     if (!slot || token || recovery || !GOOGLE_CLIENT_ID) return
     let cancelled = false
     renderGoogleButton(slot, {
+      theme: 'filled_black',
       onCredential: credential => { if (!cancelled) signInWithGoogle(credential) },
       onError: message => { if (!cancelled) setError(message) },
     })
@@ -400,8 +402,8 @@ export default function ChatApp() {
   const trialBlocked = selfServe && !billing?.subscription && trialRemaining <= 0
   const plans = billing?.plans?.length ? billing.plans : [{ id: 'pro', name: 'Pro', amount_paise: 49900 }, { id: 'enterprise', name: 'Enterprise', amount_paise: 199900 }]
 
-  if (!token && recovery) return <main className="chat-login"><div className="chat-login-card"><div className="chat-logo"><WandSparkles size={18}/> PRISM <span>CHAT</span></div><PasswordReset api={API} basePath="/app" onCancel={message => { setRecovery(false); setNotice(message); setError('') }}/></div></main>
-  if (!token) return <main className="chat-login"><div className="chat-login-card"><div className="chat-logo"><WandSparkles size={18}/> PRISM <span>CHAT</span></div>
+  if (!token && recovery) return <main className="chat-login"><div className="chat-login-card"><div className="chat-logo"><Logo size={26} subtitle="CHAT" /></div><PasswordReset api={API} basePath="/app" onCancel={message => { setRecovery(false); setNotice(message); setError('') }}/></div></main>
+  if (!token) return <main className="chat-login"><div className="chat-login-card"><div className="chat-logo"><Logo size={26} subtitle="CHAT" /></div>
     <div className="chat-auth-tabs"><button type="button" className={authMode === 'signin' ? 'selected' : ''} onClick={() => { setAuthMode('signin'); setError(''); setNotice('') }}>Sign in</button><button type="button" className={authMode === 'signup' ? 'selected' : ''} onClick={() => { setAuthMode('signup'); setError(''); setNotice('') }}>Create account</button></div>
     <h1>{authMode === 'signup' ? 'Start free' : 'Welcome back'}</h1>
     <p>{authMode === 'signup' ? 'Create an account and try Prism with 5 free requests.' : 'Search, reason, write code, and get fast answers in one private chat.'}</p>
@@ -409,8 +411,8 @@ export default function ChatApp() {
     <div className="chat-routing-note"><WandSparkles size={12}/> Auto routes each request — web search, reasoning, or code — to the right model.</div>
     <div className="chat-steps" aria-label="How Prism Chat works"><span><i>1</i>Sign in or start free</span><span><i>2</i>Ask anything · provider details stay private</span><span><i>3</i>5 free requests, then Pro or Enterprise</span></div>
     <div className="chat-google">
-      {GOOGLE_CLIENT_ID ? <div className="chat-google-slot" ref={googleSlotRef} aria-label="Continue with Google"/> : <div className="chat-google-missing" role="status">Google sign-in is not configured for this build. Continue with email and password below.</div>}
-      {GOOGLE_CLIENT_ID && googleBusy && <div className="chat-google-busy" role="status"><LoaderCircle className="chat-spin" size={14}/> Signing in with Google…</div>}
+      <div className="chat-google-slot" ref={googleSlotRef} aria-label="Continue with Google"/>
+      {googleBusy && <div className="chat-google-busy" role="status"><LoaderCircle className="chat-spin" size={14}/> Signing in with Google…</div>}
     </div>
     <div className="chat-auth-divider"><span>or use email</span></div>
     {authMode === 'signin' ? <form onSubmit={signIn}>
@@ -430,7 +432,7 @@ export default function ChatApp() {
     </form>}
   </div></main>
 
-  return <main className="chat-shell"><aside className="chat-sidebar"><div className="chat-logo"><WandSparkles size={18}/> PRISM <span>CHAT</span></div><button className="chat-new" onClick={newConversation}><MessageSquarePlus size={15}/> New chat</button><div className="chat-history-label">RECENT</div><div className="chat-history">{conversations.map(c => <div className={`chat-history-row ${conversation?.id === c.id ? 'selected' : ''}`} key={c.id}><button onClick={() => openConversation(c.id)}>{c.title}</button><button aria-label="Delete conversation" onClick={() => removeConversation(c.id)}><Trash2 size={13}/></button></div>)}</div><div className="chat-profile"><div className="chat-avatar">{user?.name?.[0] || 'U'}</div><div><b>{user?.name}</b><small>{user?.team}</small></div><button title="Sign out" onClick={clearSession}><LogOut size={15}/></button></div></aside>
+  return <main className="chat-shell"><aside className="chat-sidebar"><div className="chat-logo"><Logo size={26} subtitle="CHAT" /></div><button className="chat-new" onClick={newConversation}><MessageSquarePlus size={15}/> New chat</button><div className="chat-history-label">RECENT</div><div className="chat-history">{conversations.map(c => <div className={`chat-history-row ${conversation?.id === c.id ? 'selected' : ''}`} key={c.id}><button onClick={() => openConversation(c.id)}>{c.title}</button><button aria-label="Delete conversation" onClick={() => removeConversation(c.id)}><Trash2 size={13}/></button></div>)}</div><div className="chat-profile"><div className="chat-avatar">{user?.name?.[0] || 'U'}</div><div><b>{user?.name}</b><small>{user?.team}</small></div><button title="Sign out" onClick={clearSession}><LogOut size={15}/></button></div></aside>
     <section className="chat-main"><header className="chat-top"><div><b>{conversation?.title || 'New conversation'}</b><small>{user?.team} workspace{billing?.unlimited ? ' · unlimited' : ''}</small></div><div className="chat-top-actions"><button type="button" className="chat-keys-btn" onClick={openApiKeys}><KeyRound size={13}/> <span>API keys</span></button><div className="chat-model" title={model === 'auto' ? 'Prism routes web search, reasoning, and code requests automatically.' : 'You picked this mode manually.'}><WandSparkles size={14}/><select value={model} onChange={e => setModel(e.target.value)}>{allowed.map(x => <option key={x} value={x}>{MODEL_LABELS[x] || x}</option>)}</select><ChevronDown size={13}/></div></div></header>
       {billing?.subscription && <div className="chat-trial chat-trial-active"><ShieldCheck size={13}/> {String(billing.subscription.plan || 'Plan').replace(/^./, c => c.toUpperCase())} subscription active</div>}
       {selfServe && !billing?.subscription && !trialBlocked && <div className="chat-trial"><div><b>{trialRemaining} of {billing?.trial?.limit ?? 5} free requests left</b><span>Then choose a plan to keep chatting.</span></div><button type="button" onClick={openPaywall}>View plans</button></div>}

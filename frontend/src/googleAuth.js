@@ -1,4 +1,7 @@
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+// Google OAuth client IDs are public by design. Keep a production-safe fallback so a
+// deploy without build-time env still shows a working sign-in button instead of setup copy.
+const PUBLIC_GOOGLE_CLIENT_ID = '273041374717-8di3nshunls1p1dijsdsvtkv47ullgek.apps.googleusercontent.com'
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || PUBLIC_GOOGLE_CLIENT_ID
 const GSI_SCRIPT = 'https://accounts.google.com/gsi/client'
 let gsiPromise
 
@@ -54,7 +57,7 @@ export async function renderGoogleButton(element, options = {}) {
   const { onCredential, onError, width, theme = 'outline', size = 'large', text = 'continue_with', shape = 'rectangular', logo_alignment = 'left' } = options
   if (!element) return false
   if (!GOOGLE_CLIENT_ID) {
-    onError?.('Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID to enable it.')
+    onError?.('Google sign-in is unavailable right now. Please use your email and password.')
     return false
   }
 
@@ -82,7 +85,7 @@ export async function renderGoogleButton(element, options = {}) {
 export async function promptGoogleOneTap(options = {}) {
   const { onCredential, onError } = options
   if (!GOOGLE_CLIENT_ID) {
-    onError?.('Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID to enable it.')
+    onError?.('Google sign-in is unavailable right now. Please use your email and password.')
     return false
   }
 

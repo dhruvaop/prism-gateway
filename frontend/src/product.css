@@ -1,0 +1,160 @@
+/* Shared product surfaces for the landing and auth experience. */
+html {
+  scroll-behavior: smooth;
+}
+
+section[id] {
+  scroll-margin-top: 92px;
+}
+
+::selection {
+  background: rgba(94, 234, 212, 0.28);
+  color: #f8fafc;
+}
+
+.experience-shell {
+  margin-top: calc(var(--beta-banner-height, 0px) * -1);
+  background:
+    radial-gradient(ellipse 60% 50% at 78% -10%, rgba(94, 234, 212, 0.11), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 8% 18%, rgba(167, 139, 250, 0.1), transparent 62%),
+    #090d18;
+}
+
+.experience-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+  background-size: 52px 52px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black 35%, transparent 82%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 0%, black 35%, transparent 82%);
+}
+
+.glass-panel {
+  background: linear-gradient(150deg, rgba(18, 27, 41, 0.92), rgba(10, 16, 28, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(18px);
+}
+
+.hero-card {
+  background:
+    radial-gradient(ellipse 80% 80% at 82% 0%, rgba(94, 234, 212, 0.09), transparent 60%),
+    linear-gradient(155deg, rgba(18, 27, 41, 0.95), rgba(8, 13, 23, 0.98));
+}
+
+.hero-card-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.float-slow {
+  animation: prismFloat 7s ease-in-out infinite;
+}
+
+.float-slower {
+  animation: prismFloat 9s ease-in-out 1.2s infinite;
+}
+
+@keyframes prismFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -12px, 0); }
+}
+
+.code-window {
+  background: linear-gradient(155deg, #0c1421, #080d17);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+}
+
+.code-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.code-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.18);
+  border-radius: 999px;
+}
+
+.prism-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  line-height: 1;
+}
+
+/* Sidebar legacy .brand span rules should not flatten the shared logo. */
+.brand .prism-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+.brand .prism-logo-mark {
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+.prism-logo-mark {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  filter: drop-shadow(0 0 18px rgba(94, 234, 212, 0.18));
+}
+
+.prism-logo-copy {
+  display: block;
+  min-width: 0;
+}
+
+.prism-logo-word {
+  display: block;
+  font: 800 22px Manrope, sans-serif;
+  letter-spacing: -1.1px;
+  color: #f0f4fb;
+}
+
+.prism-logo-sub {
+  display: block;
+  margin-top: 2px;
+  color: #7d899e;
+  font: 500 8px 'DM Mono', monospace;
+  letter-spacing: 1.15px;
+}
+
+.auth-side-glow {
+  background: radial-gradient(circle at 20% 20%, rgba(94, 234, 212, 0.16), transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(167, 139, 250, 0.14), transparent 48%);
+  filter: blur(40px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .float-slow,
+  .float-slower {
+    animation: none;
+  }
+}
+
+@media (max-width: 780px) {
+  .brand .prism-logo-copy {
+    display: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .chat-logo .prism-logo-copy {
+    display: none;
+  }
+}

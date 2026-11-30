@@ -9,6 +9,7 @@ body .app-shell{min-height:calc(100vh - var(--beta-banner-height))}
 body .sidebar{top:var(--beta-banner-height);bottom:auto;height:calc(100vh - var(--beta-banner-height))}
 body .main{min-height:calc(100vh - var(--beta-banner-height))}
 body .auth-screen,body .chat-login{min-height:calc(100vh - var(--beta-banner-height))}
+body .experience-shell{min-height:calc(100vh - var(--beta-banner-height))}
 body .chat-shell{height:calc(100vh - var(--beta-banner-height))}
 body .chat-main{height:100%}
 .version-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #2c3b52;border-radius:20px;background:#111927;color:#9aa9bf;font:9px 'DM Mono',monospace;letter-spacing:.35px;white-space:nowrap}
