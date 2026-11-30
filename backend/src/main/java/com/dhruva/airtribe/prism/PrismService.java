@@ -93,6 +93,7 @@ public class PrismService implements PrismGatewayOperations {
             db.execute("CREATE TABLE IF NOT EXISTS cache_hits(id INTEGER PRIMARY KEY AUTOINCREMENT,virtual_key TEXT NOT NULL,model TEXT NOT NULL,prompt TEXT NOT NULL,similarity DOUBLE PRECISION NOT NULL,cache_entry_id INTEGER,created_at TEXT NOT NULL)");
             db.execute("CREATE TABLE IF NOT EXISTS auth_users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL UNIQUE,password_hash TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'ADMIN',created_at TEXT NOT NULL)");
             addColumn("ALTER TABLE auth_users ADD COLUMN username TEXT");
+            addColumn("ALTER TABLE auth_users ADD COLUMN google_sub TEXT");
             addColumn("CREATE UNIQUE INDEX IF NOT EXISTS auth_users_username_idx ON auth_users(username)");
             addColumn("CREATE UNIQUE INDEX IF NOT EXISTS auth_users_email_lower_idx ON auth_users(lower(email))");
             addColumn("CREATE UNIQUE INDEX IF NOT EXISTS auth_users_username_lower_idx ON auth_users(lower(username)) WHERE username IS NOT NULL");
@@ -116,10 +117,13 @@ public class PrismService implements PrismGatewayOperations {
         db.execute("CREATE TABLE IF NOT EXISTS subscriptions(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,plan TEXT NOT NULL,status TEXT NOT NULL,amount_paise INTEGER NOT NULL,currency TEXT NOT NULL,razorpay_order_id TEXT UNIQUE,razorpay_payment_id TEXT UNIQUE,starts_at TEXT,ends_at TEXT,created_at TEXT NOT NULL)");
         db.execute("CREATE INDEX IF NOT EXISTS subscriptions_user_idx ON subscriptions(user_id,status)");
         db.execute("CREATE TABLE IF NOT EXISTS billing_events(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE,provider TEXT NOT NULL,event_type TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL)");
+        db.execute("CREATE TABLE IF NOT EXISTS quota_allowances(key_ref TEXT NOT NULL,month TEXT NOT NULL,allowance INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(key_ref,month))");
+        db.execute("CREATE TABLE IF NOT EXISTS overage_topups(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,virtual_key TEXT,month TEXT NOT NULL,order_id TEXT NOT NULL UNIQUE,allowance INTEGER NOT NULL,amount_paise INTEGER NOT NULL,currency TEXT NOT NULL,status TEXT NOT NULL,razorpay_payment_id TEXT,created_at TEXT NOT NULL)");
         addColumn("ALTER TABLE access_users ADD COLUMN email TEXT");
         addColumn("ALTER TABLE access_users ADD COLUMN trial_requests_used INTEGER NOT NULL DEFAULT 0");
         addColumn("ALTER TABLE access_users ADD COLUMN trial_webhook_sent_at TEXT");
         addColumn("ALTER TABLE access_users ADD COLUMN self_signup INTEGER NOT NULL DEFAULT 0");
+        addColumn("ALTER TABLE access_users ADD COLUMN google_sub TEXT");
         addColumn("CREATE UNIQUE INDEX IF NOT EXISTS access_users_email_idx ON access_users(lower(email))");
         db.update("INSERT INTO plans(name,monthly_budget_usd,requests_per_minute,tokens_per_minute,model_allowlist,verify_models,cache_enabled,similarity_threshold,guardrail_injection,guardrail_pii) SELECT 'Default',50,60,0,'[\"fast\",\"smart\",\"auto\"]','[]',1,0.92,'off','off' WHERE NOT EXISTS(SELECT 1 FROM plans)");
         db.update("INSERT INTO teams(name,plan_id) SELECT 'Platform',(SELECT id FROM plans ORDER BY id LIMIT 1) WHERE NOT EXISTS(SELECT 1 FROM teams)");

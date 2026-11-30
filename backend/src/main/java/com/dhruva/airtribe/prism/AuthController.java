@@ -1,5 +1,6 @@
 package com.dhruva.airtribe.prism;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,7 +11,17 @@ import java.util.Map;
 @RequestMapping("/auth")
 public class AuthController {
     private final AuthService auth;
-    public AuthController(AuthService auth) { this.auth = auth; }
+    private final GoogleIdentityVerifier verifier;
+
+    public AuthController(AuthService auth) { this(auth, credential -> {
+        throw new AuthService.AuthException(503, "Google sign-in is not configured on this gateway.");
+    }); }
+
+    @Autowired
+    public AuthController(AuthService auth, GoogleIdentityVerifier verifier) {
+        this.auth = auth;
+        this.verifier = verifier;
+    }
 
     @GetMapping("/bootstrap")
     public Map<String, Object> bootstrap() {
@@ -19,7 +30,7 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<?> signUp(@RequestHeader(value = "Authorization", required = false) String authorization,
-                                    @RequestBody(required = false) AuthRequest body) {
+                                     @RequestBody(required = false) AuthRequest body) {
         try {
             if (auth.hasAdmins()) {
                 String token = authorization != null && authorization.startsWith("Bearer ")
@@ -33,6 +44,17 @@ public class AuthController {
         catch (AuthService.AuthException e) { return error(e); }
     }
 
+    /** Browser sends the Google ID token only; the secret never leaves the server. */
+    @PostMapping("/google")
+    public ResponseEntity<?> google(@RequestBody(required = false) GoogleRequest body) {
+        try {
+            String credential = body == null ? "" : body.credential();
+            return ResponseEntity.ok(auth.googleSignIn(verifier.verify(credential)));
+        } catch (AuthService.AuthException e) {
+            return error(e);
+        }
+    }
+
     @PostMapping("/signin")
     public ResponseEntity<?> signIn(@RequestBody AuthRequest body) {
         try { return ResponseEntity.ok(auth.signIn(body == null ? null : body.email(), body == null ? null : body.password())); }
@@ -43,4 +65,5 @@ public class AuthController {
         return ResponseEntity.status(e.status()).body(Map.of("error", Map.of("message", e.getMessage())));
     }
     public record AuthRequest(String name, String email, String username, String password) {}
+    public record GoogleRequest(String credential) {}
 }

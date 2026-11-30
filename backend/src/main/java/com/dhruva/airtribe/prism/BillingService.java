@@ -57,6 +57,10 @@ public class BillingService implements EntitlementService, BillingOperations, Bi
     private final String trialWebhookSecret;
     private final String chatUrl;
 
+    /** Optional customer overage checkout hook; subscription billing works without it. */
+    @Autowired(required = false)
+    private OverageTopUpService overageTopUps;
+
     @Autowired
     public BillingService(JdbcTemplate db,
                           PaymentGateway paymentGateway,
@@ -233,6 +237,10 @@ public class BillingService implements EntitlementService, BillingOperations, Bi
         String paymentId = text(payment, "id");
         long paid = number(payment.get("amount")) > 0 ? number(payment.get("amount")) : number(order.get("amount_paid"));
         if (orderId.isBlank() || paymentId.isBlank()) return;
+        if (overageTopUps != null) {
+            try { overageTopUps.activateFromWebhook(orderId, paymentId); }
+            catch (Exception ex) { LOGGER.warn("overage_webhook_activation_failed orderId={} reason={}", orderId, ex.getClass().getSimpleName()); }
+        }
         Map<String, Object> subscription;
         try {
             subscription = db.queryForMap("SELECT * FROM subscriptions WHERE razorpay_order_id=?", orderId);

@@ -36,3 +36,13 @@
 .help-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:14px;border-top:1px solid #202b3d}
 .help-foot span{display:flex;align-items:center;gap:7px;font-size:9.5px;color:#7f8ba1}
 @media(max-width:620px){.help-grid{grid-template-columns:1fr}.help-foot{flex-direction:column;align-items:stretch}}
+
+/* Google Identity Services */
+.google-auth{display:grid;gap:7px;margin-top:18px}
+.google-auth-slot{display:flex;justify-content:center;min-height:40px}
+.google-auth-slot>div{width:100%!important}
+.google-auth-unavailable{padding:9px 10px;border:1px dashed #3a4760;border-radius:6px;background:#0b1320;color:#8b99ae;font-size:10px;line-height:1.5;text-align:center}
+.google-auth-unavailable code{color:#8fe6c1;font:9px 'DM Mono',monospace;overflow-wrap:anywhere}
+.google-auth-busy{display:flex;align-items:center;justify-content:center;gap:7px;color:#8fe6c1;font-size:10px}
+.auth-divider{display:flex;align-items:center;gap:10px;margin:17px 0 0;color:#64738a;font:8px 'DM Mono',monospace;letter-spacing:.7px;text-transform:uppercase}
+.auth-divider:before,.auth-divider:after{content:'';height:1px;flex:1;background:#243044}

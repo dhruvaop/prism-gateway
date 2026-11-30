@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Eye, EyeOff, Layers3, LoaderCircle, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import PasswordReset from './PasswordReset.jsx'
+import { GOOGLE_CLIENT_ID, renderGoogleButton } from './googleAuth.js'
 
 export default function AuthScreen({ api, onAuthenticated }) {
   const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).has('reset') ? 'recovery' : 'signin')
@@ -13,6 +14,8 @@ export default function AuthScreen({ api, onAuthenticated }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [signupOpen, setSignupOpen] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
+  const googleSlotRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -23,6 +26,32 @@ export default function AuthScreen({ api, onAuthenticated }) {
     }).catch(() => {})
     return () => { cancelled = true }
   }, [api])
+
+  async function signInWithGoogle(credential) {
+    setGoogleBusy(true); setError('')
+    try {
+      const response = await fetch(`${api}/auth/google`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.error?.message || 'Google sign-in failed.')
+      onAuthenticated(data)
+    } catch (e) {
+      setError(e.message || 'Google sign-in failed. Please try again.')
+    } finally { setGoogleBusy(false) }
+  }
+
+  useEffect(() => {
+    const slot = googleSlotRef.current
+    if (!slot || !GOOGLE_CLIENT_ID) return
+    let cancelled = false
+    renderGoogleButton(slot, {
+      onCredential: credential => { if (!cancelled) signInWithGoogle(credential) },
+      onError: message => { if (!cancelled) setError(message) },
+    })
+    return () => { cancelled = true; slot.replaceChildren() }
+  }, [api, mode])
 
   async function submit(event) {
     event.preventDefault()
@@ -49,6 +78,11 @@ export default function AuthScreen({ api, onAuthenticated }) {
       <h1>{signingUp ? 'Create your account' : 'Welcome back'}<span>.</span></h1>
       <p className="auth-subtitle">{signingUp ? 'Set up your Prism workspace access.' : 'Sign in to manage your AI gateway.'}</p>
       <div className="auth-tabs"><button className={!signingUp ? 'selected' : ''} onClick={() => { setMode('signin'); setError('') }}>Sign in</button>{signupOpen && <button className={signingUp ? 'selected' : ''} onClick={() => { setMode('signup'); setError('') }}>Sign up</button>}</div>
+      <div className="google-auth">
+        {GOOGLE_CLIENT_ID ? <div className="google-auth-slot" ref={googleSlotRef} aria-label="Continue with Google"/> : <div className="google-auth-unavailable" role="status">Google sign-in is not configured for this build. Set <code>VITE_GOOGLE_CLIENT_ID</code>, or continue with email and password below.</div>}
+        {GOOGLE_CLIENT_ID && googleBusy && <div className="google-auth-busy"><LoaderCircle className="spin" size={14}/> Signing in with Google…</div>}
+      </div>
+      <div className="auth-divider"><span>or continue with email</span></div>
       <form onSubmit={submit} className="auth-form">
         {signingUp && <label className="auth-field"><span>FULL NAME</span><div><UserRound size={16}/><input autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" required minLength={2} maxLength={100}/></div></label>}
         {signingUp && <label className="auth-field"><span>USERNAME (OPTIONAL)</span><div><UserRound size={16}/><input autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} placeholder="3–32 letters, numbers, . _ -" maxLength={32}/></div></label>}

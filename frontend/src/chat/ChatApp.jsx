@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, BookOpen, Brain, Check, ChevronDown, Code2, Globe2, LoaderCircle, Lock, LogOut, MessageSquarePlus, ShieldCheck, Sparkles, Trash2, WandSparkles, X, Zap } from 'lucide-react'
+import { ArrowUp, BookOpen, Brain, Check, ChevronDown, Code2, Copy, Globe2, KeyRound, LoaderCircle, Lock, LogOut, MessageSquarePlus, RefreshCw, ShieldCheck, Sparkles, Trash2, WandSparkles, X, Zap } from 'lucide-react'
 import PasswordReset from '../PasswordReset.jsx'
+import { GOOGLE_CLIENT_ID, renderGoogleButton } from '../googleAuth.js'
 import { redactModelDetails } from './redact.js'
 
 const API = import.meta.env.VITE_API_URL ?? ''
@@ -62,8 +63,21 @@ export default function ChatApp() {
   const [paywall, setPaywall] = useState(false)
   const [payBusy, setPayBusy] = useState('')
   const [billingNotice, setBillingNotice] = useState('')
+  const [overage, setOverage] = useState(null)
+  const [overageBusy, setOverageBusy] = useState('')
+  const [overageNotice, setOverageNotice] = useState('')
+  const [overageError, setOverageError] = useState('')
+  const [overageFocus, setOverageFocus] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
+  const [apiKey, setApiKey] = useState(null)
+  const [apiKeyValue, setApiKeyValue] = useState('')
+  const [keysBusy, setKeysBusy] = useState('')
+  const [keysError, setKeysError] = useState('')
+  const [keysNotice, setKeysNotice] = useState('')
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [recovery, setRecovery] = useState(() => new URLSearchParams(window.location.search).has('reset'))
   const [notice, setNotice] = useState('')
+  const googleSlotRef = useRef(null)
   const messagesRef = useRef(null)
   const composerRef = useRef(null)
 
@@ -86,6 +100,18 @@ export default function ChatApp() {
     setPaywall(false)
     setPayBusy('')
     setBillingNotice('')
+    setOverage(null)
+    setOverageBusy('')
+    setOverageNotice('')
+    setOverageError('')
+    setOverageFocus(false)
+    setKeysOpen(false)
+    setApiKey(null)
+    setApiKeyValue('')
+    setKeysBusy('')
+    setKeysError('')
+    setKeysNotice('')
+    setGoogleBusy(false)
     setServedBy('')
     setTaskStatus(null)
     setPrompt('')
@@ -98,7 +124,12 @@ export default function ChatApp() {
   async function api(path, options = {}) {
     const response = await fetch(`${API}${path}`, { ...options, headers: { ...(options.headers || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
     const data = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(data.error?.message || `Request failed (${response.status})`)
+    if (!response.ok) {
+      const error = new Error(data.error?.message || `Request failed (${response.status})`)
+      error.code = data.error?.code
+      error.status = response.status
+      throw error
+    }
     return data
   }
 
@@ -130,6 +161,34 @@ export default function ChatApp() {
     } catch (e) { setError(e.message) }
   }
 
+  async function signInWithGoogle(credential) {
+    setGoogleBusy(true); setError('')
+    try {
+      const result = await fetch(`${API}/app/google`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential }) })
+      const data = await result.json().catch(() => ({}))
+      if (!result.ok) throw new Error(data.error?.message || 'Google sign-in failed')
+      clearSession()
+      sessionStorage.setItem('prism_chat_token', data.token)
+      setToken(data.token); setUser(data.user)
+    } catch (e) { setError(e.message || 'Google sign-in failed') } finally { setGoogleBusy(false) }
+  }
+
+  useEffect(() => {
+    const slot = googleSlotRef.current
+    if (!slot || token || recovery || !GOOGLE_CLIENT_ID) return
+    let cancelled = false
+    renderGoogleButton(slot, {
+      onCredential: credential => { if (!cancelled) signInWithGoogle(credential) },
+      onError: message => { if (!cancelled) setError(message) },
+    })
+    return () => { cancelled = true; slot.replaceChildren() }
+  }, [token, recovery, authMode])
+
+  useEffect(() => {
+    if (!paywall || !token) return
+    loadOverage()
+  }, [paywall, token])
+
   async function subscribe(planId) {
     setPayBusy(planId); setError(''); setBillingNotice('')
     try {
@@ -152,6 +211,109 @@ export default function ChatApp() {
     } catch (e) { setError(e.message); setPayBusy('') }
   }
 
+  function openPaywall() {
+    setOverageNotice('')
+    setOverageError('')
+    setOverageFocus(false)
+    setPaywall(true)
+  }
+
+  function openOverage(message) {
+    setOverageNotice(message || 'Your included requests are used up. Buy extra requests to continue.')
+    setOverageError('')
+    setOverageFocus(true)
+    setPaywall(true)
+  }
+
+  async function loadOverage() {
+    try {
+      const data = await api('/app/billing/overage/status')
+      setOverage(data)
+      setOverageError('')
+      return data
+    } catch (e) {
+      setOverageError(e.message)
+      return null
+    }
+  }
+
+  async function buyOverage() {
+    setOverageBusy('overage'); setOverageError(''); setOverageNotice('')
+    try {
+      const order = await api('/app/billing/overage/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      await loadRazorpay()
+      const checkout = new window.Razorpay({
+        key: order.key_id, amount: order.amount, currency: order.currency, name: order.name,
+        description: order.description, order_id: order.order_id, prefill: order.prefill, notes: order.notes,
+        theme: { color: '#9587f7' },
+        handler: async payment => {
+          try {
+            const status = await api('/app/billing/overage/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payment) })
+            if (status) setOverage(status)
+            setOverageNotice('Extra requests added. You can keep chatting.')
+            setOverageError('')
+            await loadOverage()
+            await refresh().catch(() => {})
+          } catch (e) { setOverageError(e.message) } finally { setOverageBusy('') }
+        },
+        modal: { ondismiss: () => setOverageBusy('') }
+      })
+      checkout.on('payment.failed', response => { setOverageError(response?.error?.description || 'Payment failed. Please try again.'); setOverageBusy('') })
+      checkout.open()
+    } catch (e) { setOverageError(e.message); setOverageBusy('') }
+  }
+
+  async function loadApiKeys() {
+    setKeysBusy('load'); setKeysError('')
+    try {
+      const data = await api('/app/keys')
+      setApiKey(data)
+      return data
+    } catch (e) {
+      setKeysError(e.message)
+      return null
+    } finally { setKeysBusy('') }
+  }
+
+  function openApiKeys() {
+    setKeysOpen(true)
+    setKeysNotice('')
+    setKeysError('')
+    setApiKeyValue('')
+    loadApiKeys()
+  }
+
+  function closeApiKeys() {
+    setKeysOpen(false)
+    setApiKeyValue('')
+    setKeysError('')
+    setKeysNotice('')
+  }
+
+  async function createApiKey(kind = 'create') {
+    setKeysBusy(kind); setKeysError(''); setKeysNotice('')
+    try {
+      const path = kind === 'rotate' ? '/app/keys/rotate' : '/app/keys'
+      const data = await api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      const { key: newKey, ...status } = data
+      setApiKey(status)
+      setApiKeyValue(newKey || '')
+      setKeysNotice(newKey
+        ? `${kind === 'rotate' ? 'Key rotated' : 'Key generated'}. Copy it now — it will not be shown again.`
+        : `${kind === 'rotate' ? 'Key rotated' : 'Key generated'}.`)
+    } catch (e) { setKeysError(e.message) } finally { setKeysBusy('') }
+  }
+
+  async function copyApiKey() {
+    if (!apiKeyValue) return
+    try {
+      await navigator.clipboard.writeText(apiKeyValue)
+      setKeysNotice('Key copied to clipboard.')
+    } catch {
+      setKeysNotice('Copy failed. Select the key text and copy it manually.')
+    }
+  }
+
   async function openConversation(id) { setServedBy(''); try { const result = await api(`/app/conversations/${id}`); setConversation(result.conversation) } catch (e) { setError(e.message) } }
   async function newConversation() { setServedBy(''); try { const result = await api('/app/conversations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'New conversation' }) }); setConversation(result.conversation); await refresh() } catch (e) { setError(e.message) } }
   async function removeConversation(id) { try { await api(`/app/conversations/${id}`, { method: 'DELETE' }); if (conversation?.id === id) setConversation(null); await refresh() } catch (e) { setError(e.message) } }
@@ -159,14 +321,22 @@ export default function ChatApp() {
 
   async function send(e) {
     e.preventDefault(); if (!prompt.trim() || busy) return
-    if (trialBlocked) { setPaywall(true); return }
+    if (trialBlocked) { openPaywall(); return }
     setBusy(true); setThinking(false); setServedBy(''); setTaskStatus(null); setError('')
     let current = conversation
     try {
       if (!current) { const created = await api('/app/conversations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: prompt.trim().slice(0, 48) }) }); current = created.conversation; setConversation(current) }
       const text = prompt.trim(); setPrompt(''); setConversation(c => ({ ...(c || current), messages: [...(c?.messages || []), { role: 'user', content: text }, { role: 'assistant', content: '' }] }))
       const response = await fetch(`${API}/app/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ model, verify, conversation_id: current.id, messages: [...(current.messages || []).map(({ role, content }) => ({ role, content })), { role: 'user', content: text }] }) })
-      if (!response.ok) { const body = await response.json().catch(() => ({})); if (response.status === 402) setPaywall(true); throw new Error(body.error?.message || `Chat failed (${response.status})`) }
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        const code = body.error?.code
+        if (response.status === 402 || code === 'overage_required') openOverage(body.error?.message)
+        const error = new Error(body.error?.message || `Chat failed (${response.status})`)
+        error.code = code
+        error.status = response.status
+        throw error
+      }
       const hidden = response.headers.get('x-prism-model-hidden') === 'true'
       if (!hidden) {
         const serving = response.headers.get('x-prism-provider') || '', creator = response.headers.get('x-prism-model-creator') || '', family = response.headers.get('x-prism-model-family') || '', tier = response.headers.get('x-prism-tier') || ''
@@ -179,7 +349,11 @@ export default function ChatApp() {
         if (!data || data === '[DONE]') return
         try {
           const parsed = JSON.parse(data)
-          if (parsed.error) { setTaskStatus(null); return }
+          if (parsed.error) {
+            if (parsed.error.code === 'overage_required') openOverage(parsed.error.message)
+            setTaskStatus(null)
+            return
+          }
           const delta = parsed.choices?.[0]?.delta
           if (!delta) return
           const status = delta.prism_status
@@ -208,6 +382,7 @@ export default function ChatApp() {
       await refresh()
     } catch (e) {
       setTaskStatus(null)
+      if (e.code === 'overage_required' || e.status === 402) openOverage(e.message)
       setError(redactModelDetails(e.message))
       // Rejected requests are not persisted. Re-sync so an optimistic blocked
       // turn cannot poison the replayed history on the next message.
@@ -233,6 +408,11 @@ export default function ChatApp() {
     <div className="chat-capabilities" aria-label="Prism Chat capabilities">{CAPABILITIES.map(capability => <span key={capability.label}><capability.icon size={13}/>{capability.label}</span>)}</div>
     <div className="chat-routing-note"><WandSparkles size={12}/> Auto routes each request — web search, reasoning, or code — to the right model.</div>
     <div className="chat-steps" aria-label="How Prism Chat works"><span><i>1</i>Sign in or start free</span><span><i>2</i>Ask anything · provider details stay private</span><span><i>3</i>5 free requests, then Pro or Enterprise</span></div>
+    <div className="chat-google">
+      {GOOGLE_CLIENT_ID ? <div className="chat-google-slot" ref={googleSlotRef} aria-label="Continue with Google"/> : <div className="chat-google-missing" role="status">Google sign-in is not configured for this build. Continue with email and password below.</div>}
+      {GOOGLE_CLIENT_ID && googleBusy && <div className="chat-google-busy" role="status"><LoaderCircle className="chat-spin" size={14}/> Signing in with Google…</div>}
+    </div>
+    <div className="chat-auth-divider"><span>or use email</span></div>
     {authMode === 'signin' ? <form onSubmit={signIn}>
       <label>EMAIL OR USERNAME<input autoComplete="username" placeholder="you@company.com or username" value={login.username} onChange={e => setLogin({ ...login, username: e.target.value })} required /></label>
       <label>PASSWORD<input type="password" autoComplete="current-password" value={login.password} onChange={e => setLogin({ ...login, password: e.target.value })} required /></label>
@@ -251,10 +431,10 @@ export default function ChatApp() {
   </div></main>
 
   return <main className="chat-shell"><aside className="chat-sidebar"><div className="chat-logo"><WandSparkles size={18}/> PRISM <span>CHAT</span></div><button className="chat-new" onClick={newConversation}><MessageSquarePlus size={15}/> New chat</button><div className="chat-history-label">RECENT</div><div className="chat-history">{conversations.map(c => <div className={`chat-history-row ${conversation?.id === c.id ? 'selected' : ''}`} key={c.id}><button onClick={() => openConversation(c.id)}>{c.title}</button><button aria-label="Delete conversation" onClick={() => removeConversation(c.id)}><Trash2 size={13}/></button></div>)}</div><div className="chat-profile"><div className="chat-avatar">{user?.name?.[0] || 'U'}</div><div><b>{user?.name}</b><small>{user?.team}</small></div><button title="Sign out" onClick={clearSession}><LogOut size={15}/></button></div></aside>
-    <section className="chat-main"><header className="chat-top"><div><b>{conversation?.title || 'New conversation'}</b><small>{user?.team} workspace{billing?.unlimited ? ' · unlimited' : ''}</small></div><div className="chat-model" title={model === 'auto' ? 'Prism routes web search, reasoning, and code requests automatically.' : 'You picked this mode manually.'}><WandSparkles size={14}/><select value={model} onChange={e => setModel(e.target.value)}>{allowed.map(x => <option key={x} value={x}>{MODEL_LABELS[x] || x}</option>)}</select><ChevronDown size={13}/></div></header>
+    <section className="chat-main"><header className="chat-top"><div><b>{conversation?.title || 'New conversation'}</b><small>{user?.team} workspace{billing?.unlimited ? ' · unlimited' : ''}</small></div><div className="chat-top-actions"><button type="button" className="chat-keys-btn" onClick={openApiKeys}><KeyRound size={13}/> <span>API keys</span></button><div className="chat-model" title={model === 'auto' ? 'Prism routes web search, reasoning, and code requests automatically.' : 'You picked this mode manually.'}><WandSparkles size={14}/><select value={model} onChange={e => setModel(e.target.value)}>{allowed.map(x => <option key={x} value={x}>{MODEL_LABELS[x] || x}</option>)}</select><ChevronDown size={13}/></div></div></header>
       {billing?.subscription && <div className="chat-trial chat-trial-active"><ShieldCheck size={13}/> {String(billing.subscription.plan || 'Plan').replace(/^./, c => c.toUpperCase())} subscription active</div>}
-      {selfServe && !billing?.subscription && !trialBlocked && <div className="chat-trial"><div><b>{trialRemaining} of {billing?.trial?.limit ?? 5} free requests left</b><span>Then choose a plan to keep chatting.</span></div><button type="button" onClick={() => setPaywall(true)}>View plans</button></div>}
-      {trialBlocked && <div className="chat-trial chat-trial-blocked"><div><b>Free demo complete</b><span>Subscribe to continue this conversation.</span></div><button type="button" onClick={() => setPaywall(true)}>Choose a plan</button></div>}
+      {selfServe && !billing?.subscription && !trialBlocked && <div className="chat-trial"><div><b>{trialRemaining} of {billing?.trial?.limit ?? 5} free requests left</b><span>Then choose a plan to keep chatting.</span></div><button type="button" onClick={openPaywall}>View plans</button></div>}
+      {trialBlocked && <div className="chat-trial chat-trial-blocked"><div><b>Free demo complete</b><span>Subscribe to continue this conversation.</span></div><button type="button" onClick={openPaywall}>Choose a plan</button></div>}
       {billingNotice && <div className="chat-notice" role="status">{billingNotice}</div>}
       {cap > 0 && <div className="token-meter"><span>Monthly tokens</span><div><i style={{ width: `${ratio}%` }}/></div><b>{used.toLocaleString()} / {cap.toLocaleString()}</b></div>}
       {warning && <div className="token-warning">{warning}</div>}
@@ -270,14 +450,20 @@ export default function ChatApp() {
       {error && <div className="chat-error chat-error-float">{error}<button onClick={() => setError('')}>×</button></div>}
       <footer className="chat-disclaimer"><Check size={12}/> Responses can be inaccurate. Check important details.</footer>
     </section>
-    {paywall && <Paywall billing={billing} plans={plans} busy={payBusy} notice={billingNotice} error={error} onClose={() => setPaywall(false)} onSubscribe={subscribe}/>}
+    {paywall && <Paywall billing={billing} plans={plans} busy={payBusy} notice={billingNotice} error={error} overage={overage} overageBusy={overageBusy} overageNotice={overageNotice} overageError={overageError} focusOverage={overageFocus} onClose={() => { setPaywall(false); setOverageFocus(false) }} onSubscribe={subscribe} onBuyOverage={buyOverage} onRefreshOverage={loadOverage}/>}
+    {keysOpen && <ApiKeysPanel status={apiKey} revealed={apiKeyValue} busy={keysBusy} error={keysError} notice={keysNotice} onClose={closeApiKeys} onGenerate={() => createApiKey('create')} onRotate={() => createApiKey('rotate')} onCopy={copyApiKey} onRefresh={loadApiKeys}/>}
   </main>
 }
 
-function Paywall({ billing, plans, busy, notice, error, onClose, onSubscribe }) {
+function Paywall({ billing, plans, busy, notice, error, overage, overageBusy, overageNotice, overageError, focusOverage, onClose, onSubscribe, onBuyOverage, onRefreshOverage }) {
   const features = plan => plan.id === 'enterprise'
     ? ['Everything in Pro', 'Higher request limits', 'Priority routing for teams']
     : ['Unlimited chat requests', 'Fast and smart routing', 'Conversation history']
+  const overageAmount = overage
+    ? String(overage.currency || 'INR').toUpperCase() === 'INR'
+      ? inr(overage.amount_paise)
+      : `${overage.currency || 'INR'} ${(Number(overage.amount_paise || 0) / 100).toFixed(2)}`
+    : ''
   return <div className="chat-paywall-backdrop" role="dialog" aria-modal="true" aria-labelledby="paywall-title" onClick={onClose}>
     <section className="chat-paywall" onClick={e => e.stopPropagation()}>
       <button type="button" className="chat-paywall-close" aria-label="Close plans" onClick={onClose}><X size={16}/></button>
@@ -292,7 +478,69 @@ function Paywall({ billing, plans, busy, notice, error, onClose, onSubscribe }) 
         <ul>{features(plan).map(feature => <li key={feature}><Check size={12}/> {feature}</li>)}</ul>
         <button type="button" onClick={() => onSubscribe(plan.id)} disabled={Boolean(busy)}>{busy === plan.id ? <LoaderCircle className="chat-spin" size={15}/> : <>Choose {plan.name} <Sparkles size={13}/></>}</button>
       </article>)}</div>
+      <section className={`chat-overage ${focusOverage ? 'chat-overage-focus' : ''}`} aria-label="Extra requests">
+        <div className="chat-overage-head">
+          <div><span className="chat-overage-kicker"><Zap size={12}/> EXTRA REQUESTS</span><b>Need more this month?</b><small>Buy pay-as-you-go requests beyond your monthly allowance.</small></div>
+          <button type="button" className="chat-overage-refresh" onClick={onRefreshOverage} disabled={Boolean(overageBusy)} title="Refresh extra-request status"><RefreshCw size={13}/></button>
+        </div>
+        {overageError && <div className="chat-error" role="alert">{overageError}</div>}
+        {overageNotice && <div className="chat-notice" role="status">{overageNotice}</div>}
+        {overage ? <div className="chat-overage-body">
+          <div className="chat-overage-stats">
+            <span><small>Used</small><b>{Number(overage.used || 0).toLocaleString()}</b></span>
+            <span><small>Monthly limit</small><b>{Number(overage.monthly_limit || 0).toLocaleString()}</b></span>
+            <span><small>Requests</small><b>{Number(overage.requests || 0).toLocaleString()}</b></span>
+            <span><small>Amount</small><b>{overageAmount}</b></span>
+          </div>
+          <button type="button" className="chat-overage-buy" onClick={onBuyOverage} disabled={Boolean(overageBusy) || overage.enabled === false}>{overageBusy === 'overage' ? <><LoaderCircle className="chat-spin" size={15}/> Opening checkout…</> : <><Zap size={13}/> Buy extra requests</>}</button>
+          {overage.enabled === false && <small className="chat-overage-disabled">Extra requests are not enabled for this workspace.</small>}
+        </div> : <div className="chat-overage-empty">Loading extra-request status…</div>}
+        <small className="chat-overage-note">Extra requests are added automatically after Razorpay confirms payment.</small>
+      </section>
       <small className="chat-paywall-foot"><ShieldCheck size={12}/> Secure payment by Razorpay. {billing?.currency || 'INR'} pricing, billed monthly.</small>
+    </section>
+  </div>
+}
+
+function ApiKeysPanel({ status, revealed, busy, error, notice, onClose, onGenerate, onRotate, onCopy, onRefresh }) {
+  const quota = status?.quota || {}
+  const hasKey = Boolean(status?.key_ref || status?.key_hint)
+  return <div className="chat-keys-backdrop" role="dialog" aria-modal="true" aria-labelledby="api-keys-title" onClick={onClose}>
+    <section className="chat-keys-panel" onClick={e => e.stopPropagation()}>
+      <button type="button" className="chat-keys-close" aria-label="Close API keys" onClick={onClose}><X size={16}/></button>
+      <div className="chat-keys-head">
+        <div className="chat-keys-icon"><KeyRound size={18}/></div>
+        <div><h2 id="api-keys-title">API keys</h2><p>Use your Prism key with the OpenAI-compatible gateway.</p></div>
+      </div>
+      {error && <div className="chat-error" role="alert">{error}</div>}
+      {notice && <div className="chat-notice" role="status">{notice}</div>}
+      {!status && !error ? <div className="chat-keys-loading"><LoaderCircle className="chat-spin" size={15}/> Loading key status…</div> : status ? <>
+        <div className="chat-keys-meta">
+          <span><small>KEY HINT</small><b>{status.key_hint || 'Not generated yet'}</b></span>
+          <span><small>KEY REFERENCE</small><b>{status.key_ref || '—'}</b></span>
+        </div>
+        <div className="chat-keys-quota">
+          <span><small>Concurrent limit</small><b>{quota.concurrent_limit ?? '—'}</b></span>
+          <span><small>Monthly limit</small><b>{quota.monthly_limit ?? '—'}</b></span>
+          <span><small>Used</small><b>{Number(quota.used || 0).toLocaleString()}</b></span>
+          <span><small>Allowance</small><b>{quota.allowance ?? '—'}</b></span>
+        </div>
+        {revealed && <div className="chat-key-reveal">
+          <div className="chat-key-reveal-head"><b>New key</b><button type="button" onClick={onCopy}><Copy size={12}/> Copy</button></div>
+          <input readOnly value={revealed} onFocus={e => e.target.select()} aria-label="New API key"/>
+          <small>Copy this key now. For security, it will not be shown again.</small>
+        </div>}
+        <div className="chat-keys-actions">
+          <button type="button" className="chat-keys-secondary" onClick={onRefresh} disabled={Boolean(busy)}><RefreshCw className={busy === 'load' ? 'chat-spin' : ''} size={13}/> Refresh</button>
+          {hasKey ? <button type="button" className="chat-keys-primary" onClick={onRotate} disabled={Boolean(busy)}><RefreshCw className={busy === 'rotate' ? 'chat-spin' : ''} size={13}/> {busy === 'rotate' ? 'Rotating…' : 'Rotate key'}</button> : <button type="button" className="chat-keys-primary" onClick={onGenerate} disabled={Boolean(busy)}><KeyRound size={13}/> {busy === 'create' ? 'Generating…' : 'Generate key'}</button>}
+        </div>
+      </> : null}
+      <div className="chat-keys-usage-note">
+        <b>Use this key with the API</b>
+        <code>POST /v1/chat/completions</code>
+        <code>Authorization: Bearer &lt;key&gt;</code>
+      </div>
+      <small className="chat-keys-foot">Keep API keys private. Never share them in chat or commit them to source control.</small>
     </section>
   </div>
 }

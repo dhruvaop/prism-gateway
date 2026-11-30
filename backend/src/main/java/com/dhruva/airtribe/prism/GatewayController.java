@@ -15,27 +15,37 @@ public class GatewayController {
     private final VirtualKeyLookup managed;
     private final BillingEntitlementLookup billing;
     private final EmailService mail;
+    private final RequestQuotaLookup quota;
     private final ObjectMapper json;
-    public GatewayController(PrismGatewayOperations prism,ObjectMapper json,VirtualKeyLookup managed,BillingEntitlementLookup billing,EmailService mail){this.prism=prism;this.json=json;this.managed=managed;this.billing=billing;this.mail=mail;}
+    public GatewayController(PrismGatewayOperations prism,ObjectMapper json,VirtualKeyLookup managed,BillingEntitlementLookup billing,EmailService mail,RequestQuotaLookup quota){this.prism=prism;this.json=json;this.managed=managed;this.billing=billing;this.mail=mail;this.quota=quota;}
 
     @PostMapping("/v1/chat/completions")
     public ResponseEntity<StreamingResponseBody> chat(@RequestHeader(value="Authorization",required=false) String auth,@RequestBody Map<String,Object> body){
-        String requested=String.valueOf(body.getOrDefault("model","")); PrismService.Tenant tenant=null; PrismService.BudgetLease budgetLease=null; boolean streamOwnsLease=false; long started=System.nanoTime(); String id="req_"+UUID.randomUUID(); Long billedUser=null;
+        String requested=String.valueOf(body.getOrDefault("model","")); PrismService.Tenant tenant=null; PrismService.BudgetLease budgetLease=null; boolean streamOwnsLease=false; RequestQuotaLookup.Reservation quotaReservation=null; boolean streamOwnsReservation=false; long started=System.nanoTime(); String id="req_"+UUID.randomUUID(); Long billedUser=null;
         try{
-            tenant=prism.authenticate(auth);billedUser=billing.userIdForKey(tenant.key());if(billedUser!=null&&!billing.entitlement(billedUser).allowed())throw new PrismService.GatewayException(402,"subscription_required","Your free demo has ended. Subscribe to Pro or Enterprise to keep using the gateway."); prism.validateRequest(body); prism.applyPromptPolicies(tenant,body); budgetLease=prism.acquireBudgetLease(tenant); prism.admit(tenant,requested);if(billedUser!=null)billing.recordRequest(billedUser);
+            tenant=prism.authenticate(auth);
+            boolean customerKey=quota.isCustomerKey(tenant.key());
+            if(customerKey)quotaReservation=quota.reserve(tenant.key());
+            billedUser=billing.userIdForKey(tenant.key());
+            if(billedUser!=null&&!customerKey&&!billing.entitlement(billedUser).allowed())throw new PrismService.GatewayException(402,"subscription_required","Your free demo has ended. Subscribe to Pro or Enterprise to keep using the gateway.");
+            prism.validateRequest(body); prism.applyPromptPolicies(tenant,body); budgetLease=prism.acquireBudgetLease(tenant); prism.admit(tenant,requested);if(billedUser!=null)billing.recordRequest(billedUser);
             if(Boolean.TRUE.equals(body.get("stream"))){
                 PrismService.StreamSession stream=prism.beginStream(tenant,body);HttpHeaders h=new HttpHeaders();h.set("x-prism-provider",stream.provider());h.set("x-prism-model",stream.model());h.set("x-prism-model-creator",prism.modelCreator(stream.model()));h.set("x-prism-model-family",prism.modelFamily(stream.model()));h.set("x-prism-tier",prism.tierFor(stream.requested(),stream.task()));h.set("x-prism-cache",stream.cached()==null?"miss":"hit");h.set("x-prism-fallback",Boolean.toString(stream.fallback()));h.set("x-prism-cost-usd","0.000000000");h.set("x-prism-request-id",stream.requestId());if(stream.task()!=null)h.set("x-prism-task",stream.task());h.setContentType(MediaType.TEXT_EVENT_STREAM);h.setCacheControl(CacheControl.noCache());
-                PrismService.BudgetLease streamLease=budgetLease;StreamingResponseBody bodyStream=output->{try{prism.writeStream(stream,output);}finally{streamLease.close();}};streamOwnsLease=true;return ResponseEntity.ok().headers(h).contentType(MediaType.TEXT_EVENT_STREAM).body(bodyStream);
+                PrismService.BudgetLease streamLease=budgetLease;RequestQuotaLookup.Reservation claimed=quotaReservation;
+                StreamingResponseBody bodyStream=output->{try{prism.writeStream(stream,output);if(claimed!=null)claimed.confirm();}finally{if(claimed!=null)claimed.close();streamLease.close();}};
+                streamOwnsLease=true;streamOwnsReservation=true;return ResponseEntity.ok().headers(h).contentType(MediaType.TEXT_EVENT_STREAM).body(bodyStream);
             }
             PrismService.Result r=prism.complete(tenant,body);
+            if(quotaReservation!=null){quotaReservation.confirm();quotaReservation.close();}
             HttpHeaders h=new HttpHeaders();h.set("x-prism-provider",Objects.toString(r.provider(),"cache"));h.set("x-prism-model",r.model());h.set("x-prism-model-creator",prism.modelCreator(r.model()));h.set("x-prism-model-family",prism.modelFamily(r.model()));h.set("x-prism-tier",prism.tierFor(requested,r.task()));h.set("x-prism-cache",r.cacheHit()?"hit":"miss");h.set("x-prism-fallback",Boolean.toString(r.fallback()));h.set("x-prism-cost-usd",String.format(Locale.US,"%.9f",r.cost()));h.set("x-prism-request-id",r.requestId());if(r.task()!=null)h.set("x-prism-task",r.task());
             StreamingResponseBody response=output->output.write(json.writeValueAsBytes(r.payload()));return ResponseEntity.ok().headers(h).contentType(MediaType.APPLICATION_JSON).body(response);
         }catch(PrismService.GatewayException ex){
+            if(quotaReservation!=null)quotaReservation.close();
             LOGGER.warn("gateway_rejection requestId={} team={} model={} errorType={} httpStatus={}",id,tenant==null?"unknown":tenant.team(),requested,ex.type,ex.status);
-            String status=switch(ex.type){case "authentication_error"->"rejected_auth";case "model_not_allowed"->"rejected_allowlist";case "rate_limit_exceeded"->"rejected_rate_limit";case "budget_exceeded"->"rejected_budget";case "subscription_required"->"rejected_subscription";case "invalid_request_error"->"rejected_invalid_request";case "guardrail_blocked"->"rejected_guardrail";default->ex.type.equals("upstream_error")?"upstream_error":ex.type.equals("not_found_error")?"rejected_model":"rejected_error";};
+            String status=switch(ex.type){case "authentication_error"->"rejected_auth";case "model_not_allowed"->"rejected_allowlist";case "rate_limit_exceeded"->"rejected_rate_limit";case "budget_exceeded"->"rejected_budget";case "subscription_required"->"rejected_subscription";case "overage_required"->"rejected_overage";case "invalid_request_error"->"rejected_invalid_request";case "guardrail_blocked"->"rejected_guardrail";default->ex.type.equals("upstream_error")?"upstream_error":ex.type.equals("not_found_error")?"rejected_model":"rejected_error";};
             prism.log(tenant,requested,status,null,null,0,0,0,"miss",false,null,0,(System.nanoTime()-started)/1_000_000,id);
             Map<String,Object> error=Map.of("error",Map.of("message",ex.getMessage(),"type",ex.type,"code",ex.type));StreamingResponseBody response=output->output.write(json.writeValueAsBytes(error));return ResponseEntity.status(ex.status).contentType(MediaType.APPLICATION_JSON).body(response);
-        } finally { if(budgetLease!=null&&!streamOwnsLease)budgetLease.close(); }
+        } finally { if(budgetLease!=null&&!streamOwnsLease)budgetLease.close(); if(quotaReservation!=null&&!streamOwnsReservation)quotaReservation.close(); }
     }
 
     /** Reports liveness plus whether transactional email has usable SMTP credentials.

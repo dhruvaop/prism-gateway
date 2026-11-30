@@ -1,0 +1,16 @@
+:root{--beta-banner-height:26px}
+.beta-banner{position:fixed;top:0;left:0;right:0;z-index:9999;height:var(--beta-banner-height);display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:linear-gradient(90deg,#101c19,#141726 55%,#1b1730);border-bottom:1px solid #2b3b4d;color:#a9e7c8;font:500 10px/1 'DM Mono',monospace;letter-spacing:.45px;text-align:center;white-space:nowrap;overflow:hidden;pointer-events:none}
+.beta-banner .beta-tag{padding:2px 6px;border:1px solid #3b7b62;border-radius:4px;background:#153026;color:#8ce5be;font-size:8px;letter-spacing:.8px}
+.beta-banner .beta-text{color:#b8c7d9}
+.beta-banner .beta-dot{color:#5e7189}
+.beta-banner .beta-version{color:#d8d1ff}
+body{padding-top:var(--beta-banner-height)}
+body .app-shell{min-height:calc(100vh - var(--beta-banner-height))}
+body .sidebar{top:var(--beta-banner-height);bottom:auto;height:calc(100vh - var(--beta-banner-height))}
+body .main{min-height:calc(100vh - var(--beta-banner-height))}
+body .auth-screen,body .chat-login{min-height:calc(100vh - var(--beta-banner-height))}
+body .chat-shell{height:calc(100vh - var(--beta-banner-height))}
+body .chat-main{height:100%}
+.version-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid #2c3b52;border-radius:20px;background:#111927;color:#9aa9bf;font:9px 'DM Mono',monospace;letter-spacing:.35px;white-space:nowrap}
+.version-chip b{color:#d8d1ff;font-weight:500}
+@media(max-width:520px){.beta-banner{font-size:9px;gap:5px;padding:0 7px}.beta-banner .beta-text{overflow:hidden;text-overflow:ellipsis}.version-chip{padding:4px 7px;font-size:8px}}

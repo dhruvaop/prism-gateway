@@ -32,6 +32,22 @@ services:
         value: "-Xms96m -Xmx300m -XX:MaxMetaspaceSize=128m"
       - key: DATABASE_POOL_MAX
         value: "5"
+      # Public Google OAuth client id. There is deliberately no client secret:
+      # ID tokens are verified server-side with Google's tokeninfo endpoint.
+      - key: GOOGLE_CLIENT_ID
+        value: "273041374717-8di3nshunls1p1dijsdsvtkv47ullgek.apps.googleusercontent.com"
+      - key: PRISM_SINGLE_ADMIN
+        value: "true"
+      - key: PRISM_ADMIN_EMAIL
+        value: dhruvabhattacharya130102@gmail.com
+      - key: PRISM_QUOTA_CONCURRENT
+        value: "50"
+      - key: PRISM_QUOTA_MONTHLY
+        value: "50"
+      - key: RAZORPAY_OVERAGE_AMOUNT_PAISE
+        value: "9900"
+      - key: RAZORPAY_OVERAGE_REQUESTS
+        value: "100"
       - key: PRISM_CACHE_MEMORY_MAX_ENTRIES
         value: "300"
       - key: PRISM_CORS_ORIGINS
@@ -55,7 +71,7 @@ services:
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
       - key: PRISM_TRIAL_REQUESTS
-        value: "5"
+        value: "50"
       # Transactional email for password resets. Without these the gateway
       # cannot deliver reset links and production hides the dev fallback.
       - key: PRISM_MAIL_HOST
@@ -91,3 +107,7 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false
+      - key: VITE_GOOGLE_CLIENT_ID
+        value: "273041374717-8di3nshunls1p1dijsdsvtkv47ullgek.apps.googleusercontent.com"
+      - key: VITE_APP_VERSION
+        value: "1.1.0-beta"

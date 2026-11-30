@@ -26,13 +26,16 @@ public class ManagedAccessService implements VirtualKeyLookup {
     private final ObjectMapper json = new ObjectMapper();
     private final SecureRandom random = new SecureRandom();
     private final int trialRequests;
+    private final RequestQuotaLookup quota;
 
     public ManagedAccessService(JdbcTemplate db, PrismService prism, AuthService auth,
-                                @Value("${prism.billing.trial-requests:5}") int trialRequests) {
+                                @Value("${prism.billing.trial-requests:5}") int trialRequests,
+                                 RequestQuotaLookup quota) {
         this.db = db;
         this.prism = prism;
         this.auth = auth;
         this.trialRequests = Math.max(1, trialRequests);
+        this.quota = quota;
     }
 
     public List<Map<String,Object>> plans() {
@@ -219,6 +222,178 @@ public class ManagedAccessService implements VirtualKeyLookup {
         String token=auth.issueChatToken(id,String.valueOf(row.get("username")),String.valueOf(row.get("name")),row.get("email")==null?null:String.valueOf(row.get("email")));
         Map<String,Object> user=new LinkedHashMap<>();user.put("id",id);user.put("name",row.get("name"));user.put("username",row.get("username"));user.put("email",row.get("email"));user.put("team",row.get("team"));user.put("access_mode",access);user.put("model_allowlist",readStrings(row.get("model_allowlist")));user.put("verify_models",row.get("verify_models"));
         return Map.of("token",token,"user",user);
+    }
+
+    /**
+     * Signs a customer into the chat app with an identity already verified by
+     * Google's servers. Existing accounts are linked by subject or verified
+     * email; new customers get the same self-serve key as password signups.
+     */
+    @Transactional
+    public Map<String,Object> googleSignIn(GoogleIdentityVerifier.GoogleIdentity identity) {
+        if (identity == null || identity.subject() == null || identity.subject().isBlank()) {
+            throw new AuthService.AuthException(401, "Google sign-in was not completed.");
+        }
+        if (!identity.emailVerified()) throw new AuthService.AuthException(403, "Verify your Google email address before signing in.");
+        String email = identity.email() == null ? "" : identity.email().trim().toLowerCase(Locale.ROOT);
+        if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw new AuthService.AuthException(401, "Google did not return a usable identity.");
+
+        List<Long> matches = db.queryForList(
+                "SELECT id FROM access_users WHERE google_sub=? OR lower(email)=? "
+                        + "ORDER BY CASE WHEN google_sub=? THEN 0 ELSE 1 END LIMIT 1",
+                Long.class, identity.subject(), email, identity.subject());
+        long userId;
+        if (matches.isEmpty()) {
+            String username = availableUsername(email);
+            String name = identity.name() == null || identity.name().isBlank()
+                    ? email.substring(0, email.indexOf('@')) : identity.name().trim();
+            if (name.length() > 100) name = name.substring(0, 100);
+            Map<String, Object> created = createUser(Map.of(
+                    "name", name,
+                    "username", username,
+                    "email", email,
+                    "password", UUID.randomUUID().toString(),
+                    "team", "Self-serve",
+                    "access_mode", "both"));
+            userId = ((Number) created.get("user_id")).longValue();
+            db.update("UPDATE access_users SET google_sub=?,self_signup=1 WHERE id=?", identity.subject(), userId);
+        } else {
+            userId = matches.get(0);
+            db.update("UPDATE access_users SET google_sub=?,enabled=1,access_mode='both' WHERE id=?", identity.subject(), userId);
+            ensureCustomerKey(userId);
+        }
+        return googleSession(userId);
+    }
+
+    private Map<String,Object> googleSession(long userId) {
+        Map<String,Object> row = db.queryForMap(
+                "SELECT u.id,u.name,u.username,u.email,u.access_mode,t.name AS team,p.model_allowlist,p.verify_models "
+                        + "FROM access_users u JOIN teams t ON t.id=u.team_id JOIN plans p ON p.id=t.plan_id WHERE u.id=?",
+                userId);
+        String username = String.valueOf(row.get("username"));
+        String name = String.valueOf(row.get("name"));
+        String email = row.get("email") == null ? "" : String.valueOf(row.get("email"));
+        Map<String,Object> user = new LinkedHashMap<>();
+        user.put("id", ((Number) row.get("id")).longValue());
+        user.put("name", name);
+        user.put("username", username);
+        user.put("email", email);
+        user.put("team", row.get("team"));
+        user.put("access_mode", row.get("access_mode"));
+        user.put("model_allowlist", readStrings(row.get("model_allowlist")));
+        user.put("verify_models", readStrings(row.get("verify_models")));
+        String token = auth.issueChatToken(userId, username, name, email);
+        return Map.of("token", token, "user", user);
+    }
+
+    private String availableUsername(String email) {
+        String base = email.substring(0, email.indexOf('@')).replaceAll("[^a-z0-9._-]", "").replaceAll("^[._-]+|[._-]+$", "");
+        if (base.length() < 3) base = "user";
+        if (base.length() > 28) base = base.substring(0, 28);
+        String username = base;
+        int suffix = 1;
+        while (db.queryForObject("SELECT COUNT(*) FROM access_users WHERE lower(username)=?", Integer.class, username) > 0) {
+            String tail = String.valueOf(++suffix);
+            username = (base.length() + tail.length() > 32 ? base.substring(0, 32 - tail.length()) : base) + tail;
+        }
+        return username;
+    }
+
+    /** Returns the authenticated customer's key metadata without the secret. */
+    public Map<String,Object> customerKeyStatus(long userId) {
+        String key = ensureCustomerKey(userId);
+        RequestQuotaLookup.QuotaStatus usage = quota.status(key);
+        Map<String,Object> limits = new LinkedHashMap<>();
+        limits.put("concurrent_limit", quota.concurrentLimit());
+        limits.put("monthly_limit", usage.limit());
+        limits.put("used", usage.used());
+        limits.put("in_flight", usage.inFlight());
+        limits.put("allowance", usage.allowance());
+        limits.put("month", usage.month());
+        limits.put("exhausted", usage.exhausted());
+        Map<String,Object> out = new LinkedHashMap<>();
+        out.put("key_ref", keyRef(key));
+        out.put("key_hint", keyHint(key));
+        out.put("quota", limits);
+        return out;
+    }
+
+    /** Generates the customer's API key on first request; never leaks later reads. */
+    @Transactional
+    public Map<String,Object> issueCustomerKey(long userId) {
+        String existing = customerKey(userId);
+        if (existing != null && !existing.isBlank()
+                && db.queryForObject("SELECT COUNT(*) FROM tenant_keys WHERE virtual_key=?", Integer.class, existing) > 0) {
+            return customerKeyStatus(userId);
+        }
+        String key = provisionCustomerKey(userId);
+        Map<String,Object> out = customerKeyStatus(userId);
+        out.put("key", key);
+        return out;
+    }
+
+    /** Rotates the key while preserving this month's usage and paid allowance. */
+    @Transactional
+    public Map<String,Object> rotateCustomerKey(long userId) {
+        String oldKey = ensureCustomerKey(userId);
+        String newKey = "prism-sk-" + randomHex(24);
+        transferKeyState(oldKey, newKey);
+        db.update("UPDATE tenant_keys SET virtual_key=? WHERE virtual_key=?", newKey, oldKey);
+        db.update("UPDATE access_users SET virtual_key=? WHERE id=?", newKey, userId);
+        prism.removeManagedTenant(oldKey);
+        prism.refreshManagedTenant(newKey);
+        Map<String,Object> out = customerKeyStatus(userId);
+        out.put("key", newKey);
+        return out;
+    }
+
+    private String ensureCustomerKey(long userId) {
+        String key = customerKey(userId);
+        if (key != null && !key.isBlank()
+                && db.queryForObject("SELECT COUNT(*) FROM tenant_keys WHERE virtual_key=?", Integer.class, key) > 0) return key;
+        return provisionCustomerKey(userId);
+    }
+
+    private String customerKey(long userId) {
+        for (String key : db.queryForList("SELECT virtual_key FROM access_users WHERE id=?", String.class, userId)) {
+            if (key != null && !key.isBlank()) return key;
+        }
+        for (String key : db.queryForList("SELECT virtual_key FROM tenant_keys WHERE user_id=?", String.class, userId)) {
+            if (key != null && !key.isBlank()) return key;
+        }
+        return null;
+    }
+
+    private String provisionCustomerKey(long userId) {
+        Map<String,Object> plan;
+        try {
+            plan = db.queryForMap("SELECT p.*,t.name AS team_name FROM access_users u JOIN teams t ON t.id=u.team_id "
+                    + "JOIN plans p ON p.id=t.plan_id WHERE u.id=?", userId);
+        } catch (Exception ex) {
+            throw new AuthService.AuthException(404, "Account not found.");
+        }
+        String key = "prism-sk-" + randomHex(24);
+        db.update("INSERT INTO tenant_keys(virtual_key,team,monthly_budget_usd,requests_per_minute,tokens_per_minute,model_allowlist,cache_enabled,similarity_threshold,enabled,user_id,token_cap,cache_ttl_seconds,guardrail_injection,guardrail_pii,verify_models,routing_profile) "
+                        + "VALUES(?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,?)",
+                key, plan.get("team_name"), plan.get("monthly_budget_usd"), plan.get("requests_per_minute"), plan.get("tokens_per_minute"),
+                plan.get("model_allowlist"), plan.get("cache_enabled"), plan.get("similarity_threshold"), userId,
+                plan.get("token_cap"), plan.get("cache_ttl_seconds"), plan.get("guardrail_injection"), plan.get("guardrail_pii"),
+                plan.get("verify_models"), "auto");
+        db.update("UPDATE access_users SET virtual_key=? WHERE id=?", key, userId);
+        prism.refreshManagedTenant(key);
+        return key;
+    }
+
+    private void transferKeyState(String oldKey, String newKey) {
+        move("UPDATE usage_monthly SET virtual_key=? WHERE virtual_key=?", newKey, oldKey);
+        move("UPDATE quota_allowances SET key_ref=? WHERE key_ref=?", newKey, oldKey);
+        move("UPDATE admission_counters SET key_ref=? WHERE key_ref=?", newKey, oldKey);
+        move("UPDATE admission_leases SET key_ref=? WHERE key_ref=?", newKey, oldKey);
+        move("UPDATE admission_slots SET key_ref=? WHERE key_ref=?", newKey, oldKey);
+    }
+
+    private void move(String sql, String newKey, String oldKey) {
+        try { db.update(sql, newKey, oldKey); } catch (Exception ignored) { }
     }
 
     public long requireChatUser(String bearer) {

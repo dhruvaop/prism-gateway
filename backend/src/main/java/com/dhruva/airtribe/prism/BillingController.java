@@ -20,10 +20,12 @@ public class BillingController {
     private static final Logger LOGGER = LoggerFactory.getLogger(BillingController.class);
     private final BillingOperations billing;
     private final ManagedAccessService managed;
+    private final OverageTopUpService overage;
 
-    public BillingController(BillingOperations billing, ManagedAccessService managed) {
+    public BillingController(BillingOperations billing, ManagedAccessService managed, OverageTopUpService overage) {
         this.billing = billing;
         this.managed = managed;
+        this.overage = overage;
     }
 
     @GetMapping("/app/billing/status")
@@ -57,6 +59,41 @@ public class BillingController {
         try {
             long userId = managed.requireChatUser(header);
             return ResponseEntity.ok(billing.verifyPayment(userId, body == null ? Map.of() : body));
+        } catch (AuthService.AuthException ex) {
+            return ResponseEntity.status(ex.status()).body(error(ex.getMessage(), null));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(error(ex.getMessage(), null));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(503).body(error(ex.getMessage(), "billing_unavailable"));
+        }
+    }
+
+    /** Extra-request top-up for a customer key that reached its monthly cap. */
+    @GetMapping("/app/billing/overage/status")
+    public ResponseEntity<?> overageStatus(@RequestHeader(value = "Authorization", required = false) String header) {
+        try {
+            return ResponseEntity.ok(overage.status(managed.requireChatUser(header)));
+        } catch (AuthService.AuthException ex) {
+            return ResponseEntity.status(ex.status()).body(error(ex.getMessage(), null));
+        }
+    }
+
+    @PostMapping("/app/billing/overage/order")
+    public ResponseEntity<?> overageOrder(@RequestHeader(value = "Authorization", required = false) String header) {
+        try {
+            return ResponseEntity.ok(overage.createOrder(managed.requireChatUser(header)));
+        } catch (AuthService.AuthException ex) {
+            return ResponseEntity.status(ex.status()).body(error(ex.getMessage(), null));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(503).body(error(ex.getMessage(), "billing_unavailable"));
+        }
+    }
+
+    @PostMapping("/app/billing/overage/verify")
+    public ResponseEntity<?> overageVerify(@RequestHeader(value = "Authorization", required = false) String header,
+                                           @RequestBody(required = false) Map<String, Object> body) {
+        try {
+            return ResponseEntity.ok(overage.verifyPayment(managed.requireChatUser(header), body == null ? Map.of() : body));
         } catch (AuthService.AuthException ex) {
             return ResponseEntity.status(ex.status()).body(error(ex.getMessage(), null));
         } catch (IllegalArgumentException ex) {

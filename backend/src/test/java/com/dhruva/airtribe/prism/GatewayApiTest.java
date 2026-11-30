@@ -60,7 +60,8 @@ class GatewayApiTest {
         String username="admin-"+java.util.UUID.randomUUID().toString().substring(0,8);
         MvcResult signup=mvc.perform(post("/auth/signup").header("Authorization","Bearer "+adminToken()).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of("name","Test Admin","email",email,"username",username,"password","correct horse battery")))).andExpect(status().isCreated()).andReturn();
         String token=json.readTree(signup.getResponse().getContentAsByteArray()).path("token").asText();
-        mvc.perform(get("/admin/overview").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.active_keys").value(4));
+        mvc.perform(get("/admin/overview").header("Authorization","Bearer "+token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.active_keys").value(org.hamcrest.Matchers.greaterThanOrEqualTo(4)));
         mvc.perform(get("/admin/router/eval").header("Authorization","Bearer "+token)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(20)).andExpect(jsonPath("$.accuracy").value(org.hamcrest.Matchers.greaterThanOrEqualTo(0.9)));
     }
     @Test void signupAndSigninPersistAccountAndProtectAdminApis() throws Exception {
@@ -79,7 +80,16 @@ class GatewayApiTest {
                 .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin","http://localhost:5173"));
     }
     @Test void seededTenantsAreStoredInThePersistentDatabase() {
-        org.junit.jupiter.api.Assertions.assertEquals(4, db.queryForObject("SELECT COUNT(*) FROM tenant_keys", Integer.class));
+        // Other tests may create customer keys; assert the durable seed set is
+        // present instead of assuming this test owns the whole table.
+        for (String key : java.util.List.of(
+                "prism-sk-search-1a2b3c",
+                "prism-sk-research-4d5e6f",
+                "prism-sk-free-7g8h9i",
+                "prism-sk-budget-demo-0j1k2l")) {
+            org.junit.jupiter.api.Assertions.assertEquals(1,
+                    db.queryForObject("SELECT COUNT(*) FROM tenant_keys WHERE virtual_key=?", Integer.class, key));
+        }
         org.junit.jupiter.api.Assertions.assertEquals("search", db.queryForObject("SELECT team FROM tenant_keys WHERE virtual_key=?", String.class, "prism-sk-search-1a2b3c"));
     }
     @Test void malformedEmptyMessagesReturn400() throws Exception {
