@@ -1,6 +1,7 @@
 # Keep the Render Free dyno warm. Render Free services spin down after
 # inactivity, so the first request after an idle period waits for the dyno to
-# wake up and for Spring Boot to start. Pinging /health every five minutes
+# wake up and for Spring Boot to start. Allow for the measured 55-60s boot and
+# retry transient startup/network failures. Pinging /health every five minutes
 # reduces idle cold-start delay for real users.
 #
 # This is deliberately safe for a public repository: no secrets, no GitHub
@@ -24,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 30 https://prism-gateway-ny8u.onrender.com/health)
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 90 --retry 2 --retry-delay 5 --retry-all-errors https://prism-gateway-ny8u.onrender.com/health)
           echo "GET /health -> HTTP $status"
           if [ "$status" -lt 200 ] || [ "$status" -ge 400 ]; then
             echo "Unexpected health status"
