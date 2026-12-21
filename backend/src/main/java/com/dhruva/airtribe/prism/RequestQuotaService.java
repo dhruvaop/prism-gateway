@@ -121,6 +121,14 @@ public class RequestQuotaService implements RequestQuotaLookup {
                 key, month, requests);
     }
 
+    /** Claws back unused paid requests when a pass is refunded or revoked. */
+    @Override
+    public void removeAllowance(String key, int requests) {
+        if (key == null || key.isBlank() || requests <= 0) return;
+        db.update("UPDATE quota_allowances SET allowance=MAX(0, allowance-?) WHERE key_ref=? AND month=?",
+                requests, key, currentMonth());
+    }
+
     private int allowance(String key, String month) {
         if (key == null || key.isBlank()) return 0;
         try {

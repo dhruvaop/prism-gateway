@@ -238,10 +238,10 @@ public class ManagedAccessService implements VirtualKeyLookup {
         String email = identity.email() == null ? "" : identity.email().trim().toLowerCase(Locale.ROOT);
         if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw new AuthService.AuthException(401, "Google did not return a usable identity.");
 
-        List<Long> matches = db.queryForList(
-                "SELECT id FROM access_users WHERE google_sub=? OR lower(email)=? "
+        List<Map<String, Object>> matches = db.queryForList(
+                "SELECT id,enabled,access_mode FROM access_users WHERE google_sub=? OR lower(email)=? "
                         + "ORDER BY CASE WHEN google_sub=? THEN 0 ELSE 1 END LIMIT 1",
-                Long.class, identity.subject(), email, identity.subject());
+                identity.subject(), email, identity.subject());
         long userId;
         if (matches.isEmpty()) {
             String username = availableUsername(email);
@@ -258,8 +258,18 @@ public class ManagedAccessService implements VirtualKeyLookup {
             userId = ((Number) created.get("user_id")).longValue();
             db.update("UPDATE access_users SET google_sub=?,self_signup=1 WHERE id=?", identity.subject(), userId);
         } else {
-            userId = matches.get(0);
-            db.update("UPDATE access_users SET google_sub=?,enabled=1,access_mode='both' WHERE id=?", identity.subject(), userId);
+            Map<String, Object> existing = matches.get(0);
+            Object enabled = existing.get("enabled");
+            if (enabled instanceof Number n && n.intValue() == 0) {
+                throw new AuthService.AuthException(403, "This account has been disabled.");
+            }
+            String access = existing.get("access_mode") == null ? "" : String.valueOf(existing.get("access_mode"));
+            if ("api".equals(access)) {
+                throw new AuthService.AuthException(403, "This account has API-only access.");
+            }
+            userId = ((Number) existing.get("id")).longValue();
+            // Link the identity, but never re-enable or widen an existing account.
+            db.update("UPDATE access_users SET google_sub=? WHERE id=?", identity.subject(), userId);
             ensureCustomerKey(userId);
         }
         return googleSession(userId);

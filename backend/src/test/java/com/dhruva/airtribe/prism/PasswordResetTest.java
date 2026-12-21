@@ -12,7 +12,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "prism.mail.expose-reset-link=true")
 class PasswordResetTest {
     @Autowired ManagedAccessService managed;
     @Autowired PasswordResetService resets;
@@ -45,8 +45,13 @@ class PasswordResetTest {
                 "access_mode", "chat"));
         key = String.valueOf(created.get("virtual_key"));
 
-        PasswordResetService.ResetDelivery delivery = resets.requestChatReset(email);
-        assertEquals("dev", delivery.delivery(), "SMTP is not configured in tests, so the development link must be returned");
+        PasswordResetService.ResetDelivery publicDelivery = resets.requestChatReset(email);
+        assertEquals("none", publicDelivery.delivery(), "public requests must never expose a live reset token");
+        assertNull(publicDelivery.resetLink());
+
+        PasswordResetService.ResetDelivery delivery = resets.requestChatResetForUser(
+                ((Number) created.get("user_id")).longValue());
+        assertEquals("dev", delivery.delivery(), "SMTP is not configured in tests, so the admin development link must be returned");
         assertNotNull(delivery.resetLink(), "a development reset link must be produced");
         String token = delivery.resetLink().substring(delivery.resetLink().indexOf("reset=") + 6);
 

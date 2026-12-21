@@ -125,6 +125,8 @@ public class PrismService implements PrismGatewayOperations {
         db.execute("CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id,status)");
         db.execute("CREATE INDEX IF NOT EXISTS payments_status_idx ON payments(status,created_at)");
         db.execute("CREATE INDEX IF NOT EXISTS payments_plan_idx ON payments(plan_code)");
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS payments_paid_upi_ref_uidx ON payments(upi_ref) WHERE status='paid' AND upi_ref IS NOT NULL AND upi_ref<>''");
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS payments_open_amount_uidx ON payments(amount_paise) WHERE status='open'");
         db.execute("CREATE TABLE IF NOT EXISTS quota_allowances(key_ref TEXT NOT NULL,month TEXT NOT NULL,allowance INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(key_ref,month))");
         db.execute("CREATE TABLE IF NOT EXISTS overage_topups(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL,virtual_key TEXT,month TEXT NOT NULL,order_id TEXT NOT NULL UNIQUE,allowance INTEGER NOT NULL,amount_paise INTEGER NOT NULL,currency TEXT NOT NULL,status TEXT NOT NULL,razorpay_payment_id TEXT,created_at TEXT NOT NULL)");
         addColumn("ALTER TABLE access_users ADD COLUMN email TEXT");

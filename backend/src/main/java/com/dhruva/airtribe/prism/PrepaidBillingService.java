@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -245,8 +246,13 @@ public class PrepaidBillingService {
             throw new PaymentConflictException("This UPI reference is already attached to another paid payment.");
         }
         String now = Instant.now().toString();
-        int updated = db.update("UPDATE payments SET upi_ref=?,customer_reported_at=COALESCE(customer_reported_at,?),updated_at=? WHERE id=? AND status='open'",
-                utr, now, now, paymentId);
+        int updated;
+        try {
+            updated = db.update("UPDATE payments SET upi_ref=?,customer_reported_at=COALESCE(customer_reported_at,?),updated_at=? WHERE id=? AND status='open'",
+                    utr, now, now, paymentId);
+        } catch (DataIntegrityViolationException duplicate) {
+            throw new PaymentConflictException("This UPI reference is already attached to another payment.");
+        }
         if (updated != 1) throw new PaymentConflictException("This payment is no longer open.");
         return paymentDto(ownedPaymentRow(userId, paymentId));
     }
@@ -426,6 +432,11 @@ public class PrepaidBillingService {
 
     @Transactional
     public Map<String, Object> approvePayment(long paymentId, Map<String, Object> body) {
+        return approvePayment(paymentId, body, null);
+    }
+
+    @Transactional
+    public Map<String, Object> approvePayment(long paymentId, Map<String, Object> body, String adminIdentity) {
         Map<String, Object> row = adminPaymentRow(paymentId);
         if (row == null) throw new AuthService.AuthException(404, "Payment not found.");
         if (!"open".equals(String.valueOf(row.get("status")))) {
@@ -435,12 +446,17 @@ public class PrepaidBillingService {
         if (!utr.isEmpty() && count("SELECT COUNT(*) FROM payments WHERE upi_ref=? AND status='paid' AND id<>?", utr, paymentId) > 0) {
             throw new PaymentConflictException("This UPI reference is already attached to another paid payment.");
         }
-        Map<String, Object> input = body == null ? Map.of() : body;
         String now = Instant.now().toString();
-        String verifiedBy = text(input, "verified_by").trim();
+        // Audit identity comes from the authenticated token, never the request body.
+        String verifiedBy = adminIdentity == null ? "" : adminIdentity.trim();
         if (verifiedBy.isEmpty()) verifiedBy = "admin";
-        int claimed = db.update("UPDATE payments SET status='paid',verified_at=?,verified_by=?,updated_at=? WHERE id=? AND status='open'",
-                now, verifiedBy, now, paymentId);
+        int claimed;
+        try {
+            claimed = db.update("UPDATE payments SET status='paid',verified_at=?,verified_by=?,updated_at=? WHERE id=? AND status='open'",
+                    now, verifiedBy, now, paymentId);
+        } catch (DataIntegrityViolationException duplicate) {
+            throw new PaymentConflictException("This UPI reference is already attached to another paid payment.");
+        }
         if (claimed != 1) throw new PaymentConflictException("This payment has already been processed.");
 
         long userId = numLong(row.get("user_id"));
@@ -503,6 +519,7 @@ public class PrepaidBillingService {
         int updated = db.update("UPDATE payments SET status='refunded',refunded_at=?,refund_note=?,updated_at=? WHERE id=? AND status='paid'",
                 now, note, now, paymentId);
         if (updated != 1) throw new PaymentConflictException("This payment has already been processed.");
+        reclaimAllowance(numLong(row.get("user_id")), String.valueOf(row.get("plan_code")));
         Long subscriptionId = row.get("subscription_id") == null ? null : numLong(row.get("subscription_id"));
         if (subscriptionId == null) {
             try {
@@ -590,8 +607,20 @@ public class PrepaidBillingService {
         int updated = db.update("UPDATE subscriptions SET status='revoked',ends_at=? WHERE id=? AND status='active'",
                 now.toString(), subscriptionId);
         if (updated != 1) throw new PaymentConflictException("This pass has already been updated.");
+        reclaimAllowance(numLong(row.get("user_id")), String.valueOf(row.get("plan")));
         LOGGER.info("prepaid_pass_revoked subscriptionId={} userId={} plan={}", subscriptionId, row.get("user_id"), row.get("plan"));
         return passDto(firstRow("SELECT * FROM subscriptions WHERE id=?", subscriptionId), planNames());
+    }
+
+    private void reclaimAllowance(long userId, String planCode) {
+        if (quota == null || planCode == null || planCode.isBlank()) return;
+        Map<String, Object> plan = planRowByCode(planCode);
+        int included = plan == null || plan.get("included_requests") == null ? 0 : (int) numLong(plan.get("included_requests"));
+        if (included <= 0) return;
+        String key = customerKey(userId);
+        if (key == null || key.isBlank()) return;
+        quota.removeAllowance(key, included);
+        LOGGER.info("prepaid_allowance_reclaimed userId={} plan={} requests={}", userId, planCode, included);
     }
 
     // ------------------------------------------------------------------

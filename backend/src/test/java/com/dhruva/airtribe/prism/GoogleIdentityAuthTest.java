@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -37,6 +38,7 @@ class GoogleIdentityAuthTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
+    @Autowired ManagedAccessService managed;
     @MockBean GoogleIdentityVerifier verifier;
 
     private final List<String> emails = new ArrayList<>();
@@ -83,6 +85,27 @@ class GoogleIdentityAuthTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"credential\":\"valid-but-not-admin\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test void googleSignInCannotReenableADisabledAccount() {
+        String email = "gdisabled-" + UUID.randomUUID() + "@example.test";
+        emails.add(email);
+        Map<String, Object> created = managed.createUser(Map.of(
+                "name", "Disabled Google User",
+                "username", "gdisabled" + UUID.randomUUID().toString().replace("-", "").substring(0, 8),
+                "email", email,
+                "password", "Password!2026",
+                "team", "Self-serve",
+                "access_mode", "chat"));
+        long userId = ((Number) created.get("user_id")).longValue();
+        db.update("UPDATE access_users SET enabled=0 WHERE id=?", userId);
+
+        GoogleIdentityVerifier.GoogleIdentity identity = new GoogleIdentityVerifier.GoogleIdentity(
+                "google-disabled-" + UUID.randomUUID(), email, "Disabled Google User", true);
+        AuthService.AuthException ex = assertThrows(AuthService.AuthException.class,
+                () -> managed.googleSignIn(identity));
+        assertEquals(403, ex.status());
+        assertEquals(0, db.queryForObject("SELECT enabled FROM access_users WHERE id=?", Integer.class, userId));
     }
 
     @Test void customerGoogleSignInCreatesOrLinksAChatAccountWithAnApiKey() throws Exception {

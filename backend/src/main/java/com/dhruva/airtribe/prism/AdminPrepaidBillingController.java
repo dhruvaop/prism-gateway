@@ -1,5 +1,6 @@
 package com.dhruva.airtribe.prism;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,9 +11,11 @@ import java.util.Map;
 @RestController
 public class AdminPrepaidBillingController {
     private final PrepaidBillingService prepaid;
+    private final HttpServletRequest request;
 
-    public AdminPrepaidBillingController(PrepaidBillingService prepaid) {
+    public AdminPrepaidBillingController(PrepaidBillingService prepaid, HttpServletRequest request) {
         this.prepaid = prepaid;
+        this.request = request;
     }
 
     // ---- Plans ----
@@ -101,7 +104,8 @@ public class AdminPrepaidBillingController {
     @PostMapping("/admin/payments/{id}/approve")
     public ResponseEntity<?> approve(@PathVariable long id, @RequestBody(required = false) Map<String, Object> body) {
         try {
-            return ResponseEntity.ok(prepaid.approvePayment(id, body == null ? Map.of() : body));
+            String verifiedBy = (String) request.getAttribute(JwtAdminInterceptor.ADMIN_IDENTITY);
+            return ResponseEntity.ok(prepaid.approvePayment(id, body == null ? Map.of() : body, verifiedBy));
         } catch (RuntimeException ex) {
             return failure(ex);
         }

@@ -126,11 +126,16 @@ public class RazorpayOverageTopUpService implements OverageTopUpService {
     }
 
     @Override
-    public void activateFromWebhook(String orderId, String paymentId) {
+    public void activateFromWebhook(String orderId, String paymentId, long amountPaise) {
         if (orderId == null || orderId.isBlank()) return;
         try {
             Map<String, Object> topUp = db.queryForMap("SELECT * FROM overage_topups WHERE order_id=?", orderId);
             if ("active".equals(String.valueOf(topUp.get("status")))) return;
+            long expected = number(topUp.get("amount_paise"));
+            if (amountPaise > 0 && amountPaise != expected) {
+                LOGGER.warn("razorpay_overage_amount_mismatch orderId={} expected={} paid={}", orderId, expected, amountPaise);
+                return;
+            }
             activate(topUp, paymentId == null ? "" : paymentId);
             LOGGER.info("razorpay_overage_webhook_activated orderId={} allowance={}", orderId, topUp.get("allowance"));
         } catch (EmptyResultDataAccessException ignored) {

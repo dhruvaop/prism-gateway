@@ -191,6 +191,7 @@ public class AuthService {
         return tokens.issue(new AuthUser(Long.toString(userId),name,resolved,"CHAT_USER"));
     }
     public String tokenSubject(String token) { return tokens.subject(token); }
+    public String tokenEmail(String token) { return tokens.email(token); }
     private AuthResponse response(AuthUser user) { return new AuthResponse(tokens.issue(user), user); }
     private record UserPassword(AuthUser user, String passwordHash) {}
     public record AuthResponse(String token, AuthUser user) {}

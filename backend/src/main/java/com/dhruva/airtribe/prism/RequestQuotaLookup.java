@@ -13,6 +13,7 @@ public interface RequestQuotaLookup {
     QuotaStatus status(String key);
     Reservation reserve(String key);
     void addAllowance(String key, int requests);
+    void removeAllowance(String key, int requests);
 
     record QuotaStatus(int limit, int used, int inFlight, int allowance, String month) {
         public boolean exhausted() { return used >= limit; }

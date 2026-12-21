@@ -29,7 +29,7 @@ export default function PasswordReset({ api, basePath, onCancel }) {
         onCancel(data.message)
         return
       }
-      if (data.reset_link) {
+      if (import.meta.env.DEV && data.reset_link) {
         const resetToken = new URL(data.reset_link).searchParams.get('reset')
         setToken(resetToken || '')
         setMessage('Email delivery is unavailable right now. Continue below to choose a new password.')

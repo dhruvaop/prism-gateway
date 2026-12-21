@@ -227,6 +227,7 @@ class PrepaidUpiBillingTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> afterRefund = (Map<String, Object>) prepaid.customerStatus(userId).get("standing");
         assertNotEquals("active", afterRefund.get("state"), "refunding the pass removes active standing");
+        assertEquals(0, quota.status(key).allowance(), "refunding reclaims the credited allowance");
 
         int allowanceBeforeGrant = quota.status(key).allowance();
         Map<String, Object> granted = prepaid.grantPass(userId, Map.of("plan_code", "enterprise", "days", 7));
@@ -244,6 +245,7 @@ class PrepaidUpiBillingTest {
         Map<String, Object> revoked = prepaid.revokePass(grantId);
         assertEquals("revoked", revoked.get("state"));
         assertEquals("revoked", revoked.get("status"));
+        assertEquals(0, quota.status(key).allowance(), "revoking reclaims the credited allowance");
         assertThrows(PrepaidBillingService.PaymentConflictException.class, () -> prepaid.revokePass(grantId));
 
         Map<String, Object> billing = prepaid.adminUserBilling(userId);

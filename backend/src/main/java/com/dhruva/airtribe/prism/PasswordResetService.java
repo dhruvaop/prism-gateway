@@ -113,8 +113,10 @@ public class PasswordResetService {
         LOGGER.info("password_reset_requested type={} userId={} adminInitiated={} outcome={}", type, userId, adminInitiated, sent ? "email_sent" : "email_not_configured");
 
         if (sent) return new ResetDelivery(adminInitiated ? "Password reset email sent to the user." : GENERIC_MESSAGE, "email", null);
-        if (mail.exposeResetLink()) {
-            return new ResetDelivery(adminInitiated ? "Email is not configured. Share this development reset link with the user." : "Email delivery is not configured. Use this development reset link.", "dev", link);
+        // A public "forgot password" caller must never receive a live token.
+        // Only an authenticated admin flow may opt into the development link.
+        if (adminInitiated && mail.exposeResetLink()) {
+            return new ResetDelivery("Email is not configured. Share this development reset link with the user.", "dev", link);
         }
         return new ResetDelivery(adminInitiated ? "A reset was created, but it could not be delivered. Check the SMTP settings." : GENERIC_MESSAGE, "none", null);
     }

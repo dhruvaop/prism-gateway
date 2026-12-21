@@ -236,9 +236,9 @@ public class BillingService implements EntitlementService, BillingOperations, Bi
         String orderId = firstNonBlank(text(payment, "order_id"), text(order, "id"));
         String paymentId = text(payment, "id");
         long paid = number(payment.get("amount")) > 0 ? number(payment.get("amount")) : number(order.get("amount_paid"));
-        if (orderId.isBlank() || paymentId.isBlank()) return;
+        if (orderId.isBlank() || paymentId.isBlank() || paid <= 0) return;
         if (overageTopUps != null) {
-            try { overageTopUps.activateFromWebhook(orderId, paymentId); }
+            try { overageTopUps.activateFromWebhook(orderId, paymentId, paid); }
             catch (Exception ex) { LOGGER.warn("overage_webhook_activation_failed orderId={} reason={}", orderId, ex.getClass().getSimpleName()); }
         }
         Map<String, Object> subscription;
@@ -249,7 +249,7 @@ public class BillingService implements EntitlementService, BillingOperations, Bi
             return;
         }
         long expected = number(subscription.get("amount_paise"));
-        if (paid > 0 && paid < expected) {
+        if (paid != expected) {
             LOGGER.warn("razorpay_webhook_amount_mismatch orderId={} expected={} paid={}", orderId, expected, paid);
             return;
         }

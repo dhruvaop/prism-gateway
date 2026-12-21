@@ -22,6 +22,10 @@ const fmtDate = value => {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 const optionLabel = option => `${option.days} day${Number(option.days) === 1 ? '' : 's'}`
+const safeUpiUri = value => {
+  const text = String(value || '').trim()
+  return /^upi:\/\//i.test(text) ? text : ''
+}
 
 const STATUS_LABELS = { open: 'Awaiting payment', paid: 'Paid', rejected: 'Rejected', cancelled: 'Cancelled', refunded: 'Refunded' }
 const PASS_STATE_LABELS = { active: 'Active', scheduled: 'Scheduled', ended: 'Ended', refunded: 'Refunded', revoked: 'Revoked', pending: 'Pending' }
@@ -414,7 +418,7 @@ function PaymentDetail({ payment, error, notice, busy, copied, utr, backLabel, o
   const upiId = checkout.upi_id || p.upi_id || ''
   const payee = checkout.payee_name || p.payee_name || ''
   const amountPaise = checkout.amount_paise ?? p.amount_paise ?? 0
-  const uri = checkout.upi_uri || p.upi_uri || ''
+  const uri = safeUpiUri(checkout.upi_uri || p.upi_uri)
   const basePaise = Number(p.base_paise || 0)
   const isOpen = p.status === 'open'
   const hasUniquePaise = isOpen && basePaise > 0 && Number(amountPaise) > basePaise

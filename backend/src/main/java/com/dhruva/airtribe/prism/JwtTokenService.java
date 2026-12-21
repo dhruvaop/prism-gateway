@@ -63,6 +63,11 @@ public class JwtTokenService {
         return claims == null ? null : String.valueOf(claims.get("sub"));
     }
 
+    public String email(String token) {
+        Map<?, ?> claims = claims(token);
+        return claims == null ? null : String.valueOf(claims.get("email"));
+    }
+
     private Map<?, ?> claims(String token) {
         try {
             String[] parts = token.split("\\.");
