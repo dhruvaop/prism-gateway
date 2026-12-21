@@ -21,17 +21,23 @@ public class BillingController {
     private final BillingOperations billing;
     private final ManagedAccessService managed;
     private final OverageTopUpService overage;
+    private final PrepaidBillingService prepaid;
 
-    public BillingController(BillingOperations billing, ManagedAccessService managed, OverageTopUpService overage) {
+    public BillingController(BillingOperations billing, ManagedAccessService managed, OverageTopUpService overage,
+                             PrepaidBillingService prepaid) {
         this.billing = billing;
         this.managed = managed;
         this.overage = overage;
+        this.prepaid = prepaid;
     }
 
     @GetMapping("/app/billing/status")
     public ResponseEntity<?> status(@RequestHeader(value = "Authorization", required = false) String header) {
         try {
-            return ResponseEntity.ok(billing.status(managed.requireChatUser(header)));
+            long userId = managed.requireChatUser(header);
+            Map<String, Object> out = new LinkedHashMap<>(billing.status(userId));
+            out.putAll(prepaid.customerStatus(userId));
+            return ResponseEntity.ok(out);
         } catch (AuthService.AuthException ex) {
             return ResponseEntity.status(ex.status()).body(error(ex.getMessage(), null));
         }

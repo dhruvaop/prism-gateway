@@ -1,0 +1,185 @@
+/* Customer prepaid UPI passes (jobmailer-style dialog inside Prism Chat). */
+.prepaid-backdrop{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:20px;background:#05070bbf;backdrop-filter:blur(6px)}
+.prepaid-dialog{position:relative;width:min(880px,100%);max-height:92vh;overflow:auto;border:1px solid #33405a;background:#101722;border-radius:14px;padding:26px;box-shadow:0 26px 90px #000b;text-align:left;color:#dbe4f2;font-family:'DM Sans',sans-serif}
+.prepaid-close{position:absolute;top:12px;right:12px;width:29px;height:29px;border:1px solid #303b4e;background:#0b121c;color:#9ba8bc;border-radius:6px;display:grid;place-items:center;cursor:pointer;z-index:2}
+.prepaid-close:hover{border-color:#8174ec;color:#d8d1ff}
+.prepaid-dialog .chat-error,.prepaid-dialog .chat-notice{margin:0 0 12px;text-align:left}
+
+.prepaid-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;padding-right:30px}
+.prepaid-icon{width:42px;height:42px;flex:none;border:1px solid #3a335b;background:#211f35;color:#afa2ff;border-radius:12px;display:grid;place-items:center}
+.prepaid-head h2{font-size:21px;margin:0 0 4px;color:#f2f6fc}
+.prepaid-head p{margin:0;color:#8e99ad;font-size:11px;line-height:1.5}
+
+.prepaid-tabs{display:flex;gap:5px;padding:4px;border:1px solid #293448;background:#0b121c;border-radius:8px;margin:0 0 16px}
+.prepaid-tabs button{flex:1;height:32px;border:1px solid transparent;border-radius:6px;background:transparent;color:#8692a7;font:500 11px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.prepaid-tabs button.selected{background:#211f35;color:#d8d1ff;box-shadow:inset 0 0 0 1px #3d3566}
+.prepaid-tab-dot{min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#9587f7;color:#10121a;font:700 9px 'DM Mono',monospace;display:inline-grid;place-items:center}
+
+.prepaid-standing{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid #2c3850;background:#0d1522;border-radius:9px;margin-bottom:14px;color:#9fb0c8}
+.prepaid-standing svg{flex:none;color:#8ce5c0}
+.prepaid-standing>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.prepaid-standing b{font-size:11px;color:#e7edf6}
+.prepaid-standing span{font-size:10px;color:#8e99ad;line-height:1.45}
+.prepaid-standing.active{border-color:#2f6b53;background:#10231c}
+.prepaid-standing.active svg{color:#75d9b2}
+.prepaid-standing.warn{border-color:#705232;background:#261d11}
+.prepaid-standing.warn svg{color:#ffcc87}
+
+.prepaid-open-list{padding:13px;border:1px solid #3d3566;background:#12121f;border-radius:10px;margin-bottom:14px;display:grid;gap:8px}
+.prepaid-open-head b{display:block;font-size:11px;color:#e5e0ff}
+.prepaid-open-head small{display:block;font-size:9px;color:#8e99ad;margin-top:2px}
+.prepaid-open-row{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border:1px solid #2c3850;border-radius:8px;background:#0c131e;color:#dbe4f2;cursor:pointer;text-align:left;font-family:inherit}
+.prepaid-open-row:hover{border-color:#8174ec;background:#141426}
+.prepaid-open-row:disabled{opacity:.6;cursor:wait}
+.prepaid-open-row>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.prepaid-open-row b{font-size:10px;font-weight:600;color:#e7edf6}
+.prepaid-open-row small{font-size:9px;color:#7e8da4;overflow-wrap:anywhere}
+.prepaid-open-amount{font:600 11px 'DM Mono',monospace;color:#8ce5c0;white-space:nowrap}
+.prepaid-open-cta{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:#c9beff;white-space:nowrap}
+
+.prepaid-cycle{display:inline-flex;gap:4px;padding:4px;border:1px solid #293448;background:#0b121c;border-radius:8px;margin:0 0 14px}
+.prepaid-cycle button{height:30px;padding:0 13px;border:1px solid transparent;border-radius:6px;background:transparent;color:#8692a7;font:500 10px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.prepaid-cycle button.selected{background:#211f35;color:#d8d1ff;box-shadow:inset 0 0 0 1px #3d3566}
+.prepaid-cycle em{font:8px 'DM Mono',monospace;font-style:normal;color:#8ce5c0;letter-spacing:.3px}
+
+.prepaid-plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.prepaid-plan{border:1px solid #2c3850;background:#0c131e;border-radius:10px;padding:17px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.prepaid-plan.enterprise{border-color:#4b3d70;background:#12111d}
+.prepaid-plan-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 13px 'DM Sans',sans-serif;color:#e7edf6}
+.prepaid-plan-head em{font:8px 'DM Mono',monospace;letter-spacing:.6px;color:#c9beff;background:#302a52;border:1px solid #4a4177;border-radius:4px;padding:3px 6px;font-style:normal;white-space:nowrap}
+.prepaid-plan-price{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.prepaid-plan-price b{font:700 25px 'DM Sans',sans-serif;color:#fff;line-height:1.1}
+.prepaid-plan-price s{font:500 11px 'DM Sans',sans-serif;color:#748198}
+.prepaid-plan-price small{font:400 10px 'DM Sans',sans-serif;color:#8e99ad}
+.prepaid-plan-meta{display:grid;gap:5px;color:#aab6c8;font-size:10px}
+.prepaid-plan-meta span{display:flex;align-items:flex-start;gap:6px;line-height:1.4}
+.prepaid-plan-meta svg{flex:none;margin-top:1px;color:#8ce5c0}
+.prepaid-plan p{margin:0;color:#8e99ad;font-size:10px;line-height:1.5}
+.prepaid-option-pills{display:flex;flex-wrap:wrap;gap:6px}
+.prepaid-option-pills button{padding:5px 8px;border:1px solid #2c3850;border-radius:6px;background:#0a1019;color:#9aa8bc;font:500 9px 'DM Sans',sans-serif;cursor:pointer}
+.prepaid-option-pills button:hover{border-color:#5c5290;color:#d8d1ff}
+.prepaid-option-pills button.selected{border-color:#8174ec;background:#211f35;color:#e5e0ff}
+.prepaid-buy{height:36px;margin-top:auto;border:1px solid #8174ec;border-radius:6px;background:#9587f7;color:#10121a;font:700 11px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer}
+.prepaid-buy:hover{background:#a396ff}
+.prepaid-buy:disabled{opacity:.55;cursor:wait}
+.prepaid-plan.enterprise .prepaid-buy{background:#251f3b;color:#d8d1ff;border-color:#5b4d8c}
+.prepaid-plan.enterprise .prepaid-buy:hover{background:#302850}
+
+.prepaid-passes,.prepaid-payments{border-top:1px solid #243044;padding-top:15px;margin-top:2px}
+.prepaid-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.prepaid-section-head h3{margin:0;font-size:14px;color:#e7edf6}
+.prepaid-section-head small{display:block;margin-top:2px;color:#8e99ad;font-size:10px;line-height:1.45}
+.prepaid-pass-list,.prepaid-history{display:grid;gap:7px}
+.prepaid-pass-row,.prepaid-history-row{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid #243044;border-radius:8px;background:#0c131e;min-width:0}
+.prepaid-history-row{width:100%;color:#dbe4f2;cursor:pointer;text-align:left;font-family:inherit}
+.prepaid-history-row:hover{border-color:#8174ec;background:#121426}
+.prepaid-pass-main,.prepaid-history-row>span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.prepaid-pass-main b,.prepaid-history-row b{font-size:10px;font-weight:600;color:#e7edf6;overflow-wrap:anywhere}
+.prepaid-pass-main b small{font-weight:400;color:#8e99ad;font-size:9px}
+.prepaid-pass-main>small,.prepaid-history-row small{font-size:9px;color:#7e8da4;line-height:1.45;overflow-wrap:anywhere}
+.prepaid-history-amt{font:600 11px 'DM Mono',monospace;color:#8ce5c0;white-space:nowrap}
+.prepaid-pass-state,.prepaid-status{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:999px;border:1px solid #303b4e;background:#111a28;color:#a9b5c8;font:500 9px 'DM Sans',sans-serif;white-space:nowrap}
+.prepaid-status i{width:5px;height:5px;border-radius:50%;background:currentColor;flex:none}
+.prepaid-pass-state.active,.prepaid-status.paid{border-color:#2f6b53;background:#12251e;color:#8ce5c0}
+.prepaid-pass-state.scheduled,.prepaid-status.open{border-color:#705232;background:#2b2114;color:#ffcc87}
+.prepaid-pass-state.ended,.prepaid-pass-state.revoked,.prepaid-status.cancelled{border-color:#303b4e;background:#111a28;color:#93a1b6}
+.prepaid-pass-state.refunded,.prepaid-status.refunded{border-color:#3d3566;background:#1c1830;color:#c9beff}
+.prepaid-pass-state.pending{border-color:#4a4177;background:#1c1830;color:#d8d1ff}
+.prepaid-status.rejected{border-color:#6f3535;background:#2a1616;color:#ffb1b1}
+
+.prepaid-refresh{height:29px;padding:0 9px;border:1px solid #303b4e;background:#0b121c;color:#b7c2d6;border-radius:6px;display:inline-flex;align-items:center;gap:5px;font:500 10px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.prepaid-refresh:hover{border-color:#8174ec;color:#d8d1ff}
+.prepaid-refresh:disabled{opacity:.55;cursor:wait}
+.prepaid-empty{display:flex;align-items:center;gap:7px;padding:13px;border:1px dashed #2c3850;border-radius:8px;color:#9aa8bc;font-size:10px;line-height:1.5}
+.prepaid-loading{display:flex;align-items:center;gap:6px;padding:9px 2px 0;color:#8e99ad;font-size:9px}
+.prepaid-load-more{width:100%;margin-top:10px}
+.prepaid-foot{display:flex;align-items:center;justify-content:center;gap:6px;color:#77859a;font-size:9px;margin-top:16px;text-align:center}
+.prepaid-foot svg{flex:none;color:#8ce5c0}
+
+/* Payment detail */
+.prepaid-payment{display:flex;flex-direction:column;gap:14px}
+.prepaid-payment-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:28px}
+.prepaid-back{display:inline-flex;align-items:center;gap:5px;height:29px;padding:0 9px;border:1px solid #303b4e;background:#0b121c;color:#b7c2d6;border-radius:6px;font:500 10px 'DM Sans',sans-serif;cursor:pointer}
+.prepaid-back:hover{border-color:#8174ec;color:#d8d1ff}
+.prepaid-payment-title h2{margin:0 0 3px;font-size:20px;color:#f2f6fc}
+.prepaid-payment-title p{margin:0;color:#8e99ad;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+
+.prepaid-amount-box{display:flex;flex-direction:column;align-items:center;gap:5px;padding:15px;border:1px solid #6a5a2f;background:#1d1a12;border-radius:10px;text-align:center}
+.prepaid-amount-box small{font:8px 'DM Mono',monospace;letter-spacing:.8px;color:#d4b97a}
+.prepaid-amount-box b{font:700 30px 'DM Sans',sans-serif;color:#ffe6a8;line-height:1.15}
+.prepaid-amount-box span{max-width:590px;color:#c2b58d;font-size:10px;line-height:1.5}
+
+.prepaid-pay-grid{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;padding:15px;border:1px solid #2c3850;background:#0c131e;border-radius:10px}
+.prepaid-qr{display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px;background:#fff;border-radius:9px}
+.prepaid-qr img{display:block;width:190px;height:190px;image-rendering:pixelated}
+.prepaid-qr small{color:#33405a;font:600 9px 'DM Sans',sans-serif}
+.prepaid-pay-info{display:flex;flex-direction:column;gap:10px;min-width:0}
+.prepaid-pay-info small{display:block;font:8px 'DM Mono',monospace;letter-spacing:.5px;color:#7c8aa0;text-transform:uppercase;margin-bottom:3px}
+.prepaid-pay-info b{font-size:12px;color:#e7edf6;overflow-wrap:anywhere}
+.prepaid-copy-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #263246;background:#101824;border-radius:7px}
+.prepaid-copy-row>span{min-width:0}
+.prepaid-copy-row button{flex:none;height:27px;padding:0 8px;border:1px solid #364052;background:#151b27;color:#c2cbdb;border-radius:5px;font:500 9px 'DM Sans',sans-serif;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.prepaid-copy-row button:hover{border-color:#8174ec;color:#d8d1ff}
+.prepaid-payee{padding:9px 10px;border:1px solid #263246;background:#101824;border-radius:7px}
+.prepaid-upi-link{height:36px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid #8174ec;border-radius:6px;background:#9587f7;color:#10121a;font:700 11px 'DM Sans',sans-serif;text-decoration:none}
+.prepaid-upi-link:hover{background:#a396ff}
+.prepaid-pay-hint{display:block;color:#7e8da4;font-size:9px;line-height:1.45}
+
+.prepaid-steps{list-style:none;margin:0;padding:12px 13px;border:1px dashed #2c3850;border-radius:9px;background:#0b121c;display:grid;gap:8px}
+.prepaid-steps li{display:flex;align-items:flex-start;gap:8px;color:#9aa8bc;font-size:10px;line-height:1.5}
+.prepaid-steps i{display:grid;place-items:center;width:18px;height:18px;flex:none;border-radius:50%;border:1px solid #315043;background:#12251e;color:#8ce5c0;font:8px 'DM Mono',monospace;font-style:normal;margin-top:1px}
+.prepaid-steps b{color:#dfe8f6}
+
+.prepaid-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.prepaid-btn{height:34px;padding:0 12px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:500 10px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.prepaid-btn.primary{border:1px solid #8174ec;background:#9587f7;color:#10121a;font-weight:700}
+.prepaid-btn.primary:hover{background:#a396ff}
+.prepaid-btn.ghost{border:1px solid #364052;background:transparent;color:#c2cbdb}
+.prepaid-btn.ghost:hover{border-color:#8174ec;background:#191f2c}
+.prepaid-btn:disabled{opacity:.55;cursor:wait}
+.prepaid-reported{display:flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #2f6b53;background:#12251e;border-radius:7px;color:#a9e7c8;font-size:10px;line-height:1.45}
+.prepaid-reported svg{flex:none;color:#75d9b2}
+
+.prepaid-utr{padding:12px 13px;border:1px solid #2c3850;background:#0c131e;border-radius:9px;display:grid;gap:7px}
+.prepaid-utr label{font:8px 'DM Mono',monospace;letter-spacing:.5px;color:#7c8aa0;text-transform:uppercase}
+.prepaid-utr-row{display:flex;gap:8px}
+.prepaid-utr-row input{flex:1;min-width:0;height:34px;padding:0 10px;border:1px solid #29364a;border-radius:6px;background:#0d1521;color:#dce5f1;font:11px 'DM Mono',monospace;letter-spacing:.5px;outline:none}
+.prepaid-utr-row input:focus{border-color:#8378e8}
+.prepaid-utr-row input::placeholder{color:#5e6d84;letter-spacing:0}
+.prepaid-utr-saved{color:#8ce5c0;font-size:9px;overflow-wrap:anywhere}
+.prepaid-utr-hint{color:#7e8da4;font-size:9px;line-height:1.45}
+.prepaid-poll{display:flex;align-items:center;justify-content:center;gap:6px;color:#7e8da4;font-size:9px}
+
+.prepaid-result{display:flex;align-items:flex-start;gap:11px;padding:15px;border:1px solid #2c3850;border-radius:10px;background:#0c131e}
+.prepaid-result>svg{flex:none;margin-top:1px}
+.prepaid-result>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.prepaid-result b{font-size:14px;color:#f2f6fc}
+.prepaid-result span{font-size:10px;line-height:1.55;color:#9aa8bc}
+.prepaid-result.good{border-color:#2f6b53;background:#10231c}
+.prepaid-result.good>svg{color:#75d9b2}
+.prepaid-result.good b{color:#b7f0d7}
+.prepaid-result.bad{border-color:#6f3535;background:#241414}
+.prepaid-result.bad>svg{color:#ff9f9f}
+.prepaid-result.bad b{color:#ffc7c7}
+.prepaid-result.neutral{border-color:#303b4e;background:#111a28}
+.prepaid-result.neutral>svg{color:#9ba8bc}
+.prepaid-result.warn{border-color:#705232;background:#241c11}
+.prepaid-result.warn>svg{color:#ffcc87}
+.prepaid-result-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
+
+.prepaid-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:13px;border:1px solid #243044;border-radius:9px;background:#0b121c}
+.prepaid-summary>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:7px 9px;border:1px solid #1f2a3d;border-radius:6px;background:#0d1522}
+.prepaid-summary>div.wide{grid-column:1/-1}
+.prepaid-summary dt{font:8px 'DM Mono',monospace;letter-spacing:.5px;color:#7c8aa0;text-transform:uppercase}
+.prepaid-summary dd{margin:0;color:#dce5f2;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+
+@media(max-width:700px){
+  .prepaid-backdrop{padding:10px}
+  .prepaid-dialog{padding:18px;max-height:94vh}
+  .prepaid-plans{grid-template-columns:1fr}
+  .prepaid-pay-grid{grid-template-columns:1fr}
+  .prepaid-qr{justify-self:center}
+  .prepaid-summary{grid-template-columns:1fr}
+  .prepaid-utr-row{flex-direction:column}
+  .prepaid-utr-row input,.prepaid-utr-row .prepaid-btn{width:100%}
+}

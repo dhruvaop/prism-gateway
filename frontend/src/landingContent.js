@@ -1,8 +1,17 @@
+import {
+  OVERAGE_PRICING,
+  PLAN_FEES_PAISE,
+  PLAN_INCLUDED_REQUESTS,
+  formatCount,
+  formatInr,
+} from './planCopy.js'
+
 export const LANDING_NAV = [
   { href: '#what', label: 'What is Prism' },
   { href: '#how-it-works', label: 'How it works' },
   { href: '#features', label: 'Features' },
   { href: '#pricing', label: 'Pricing' },
+  { href: '#calculator', label: 'Savings calculator' },
 ]
 
 export const LANDING_ASSURANCES = [
@@ -82,9 +91,11 @@ export const LANDING_FEATURES = [
   {
     key: 'billing',
     title: 'Billing built in',
-    body: 'Razorpay subscriptions and overage top-ups are handled in-app, with a clear path from free trial to paid plan.',
+    body: 'Prepaid UPI passes and overage top-ups are handled in-app, with a clear path from free trial to paid plan.',
   },
 ]
+
+const overagePoint = `Extra requests ${formatInr(OVERAGE_PRICING.amountPaise)} per ${formatCount(OVERAGE_PRICING.requests)}`
 
 export const PRICING_PLANS = [
   {
@@ -100,20 +111,30 @@ export const PRICING_PLANS = [
   {
     key: 'pro',
     name: 'Pro',
-    price: '₹499',
+    price: formatInr(PLAN_FEES_PAISE.pro),
     cadence: '/ month',
     description: 'For individuals and small teams shipping AI features every week.',
-    points: ['Unlimited Prism Chat', 'Higher usage limits', 'Priority routing'],
+    points: [
+      `${formatCount(PLAN_INCLUDED_REQUESTS.pro)} included requests / month`,
+      'Prism Chat and gateway access',
+      'Priority routing and semantic cache',
+      overagePoint,
+    ],
     cta: 'Choose Pro',
     featured: true,
   },
   {
     key: 'enterprise',
     name: 'Enterprise',
-    price: '₹1,999',
+    price: formatInr(PLAN_FEES_PAISE.enterprise),
     cadence: '/ month',
-    description: 'For teams that need custom routing, volume billing, and support.',
-    points: ['Custom provider policy', 'Volume billing', 'Dedicated support'],
+    description: 'For teams that need custom routing, pooled volume, and support.',
+    points: [
+      `${formatCount(PLAN_INCLUDED_REQUESTS.enterprise)} included requests / month`,
+      'Everything in Pro',
+      'Custom provider policy',
+      'Dedicated support',
+    ],
     cta: 'Talk to us',
     featured: false,
   },

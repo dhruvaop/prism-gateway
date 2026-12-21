@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, BookOpen, Brain, Check, ChevronDown, Code2, Copy, Globe2, KeyRound, LoaderCircle, Lock, LogOut, MessageSquarePlus, RefreshCw, ShieldCheck, Sparkles, Trash2, WandSparkles, X, Zap } from 'lucide-react'
+import { ArrowUp, BookOpen, Brain, Check, ChevronDown, Code2, Copy, CreditCard, Globe2, KeyRound, LoaderCircle, Lock, LogOut, MessageSquarePlus, RefreshCw, ShieldCheck, Sparkles, Trash2, WandSparkles, X, Zap } from 'lucide-react'
 import PasswordReset from '../PasswordReset.jsx'
 import Logo from '../Logo.jsx'
+import PrepaidBilling from './PrepaidBilling.jsx'
 import { GOOGLE_CLIENT_ID, renderGoogleButton } from '../googleAuth.js'
 import { chatAllowlist, chatCanVerify } from './chatUser.js'
 import { redactModelDetails } from './redact.js'
+import { PLAN_FEES_PAISE, PLAN_INCLUDED_REQUESTS, formatCount, formatRupees } from '../planCopy.js'
 
 const API = import.meta.env.VITE_API_URL ?? ''
 const savedToken = () => sessionStorage.getItem('prism_chat_token') || ''
@@ -63,6 +65,9 @@ export default function ChatApp() {
   const [authMode, setAuthMode] = useState('signin')
   const [billing, setBilling] = useState(null)
   const [paywall, setPaywall] = useState(false)
+  const [prepaidOpen, setPrepaidOpen] = useState(false)
+  const [prepaidTab, setPrepaidTab] = useState('plans')
+  const [prepaidNotice, setPrepaidNotice] = useState('')
   const [payBusy, setPayBusy] = useState('')
   const [billingNotice, setBillingNotice] = useState('')
   const [overage, setOverage] = useState(null)
@@ -101,6 +106,9 @@ export default function ChatApp() {
     setConversation(null)
     setBilling(null)
     setPaywall(false)
+    setPrepaidOpen(false)
+    setPrepaidTab('plans')
+    setPrepaidNotice('')
     setPayBusy('')
     setBillingNotice('')
     setOverage(null)
@@ -216,18 +224,24 @@ export default function ChatApp() {
     } catch (e) { setError(e.message); setPayBusy('') }
   }
 
-  function openPaywall() {
+  function openPaywall(tab) {
     setOverageNotice('')
     setOverageError('')
     setOverageFocus(false)
-    setPaywall(true)
+    setPaywall(false)
+    setPrepaidNotice('')
+    setPrepaidTab(tab === 'payments' ? 'payments' : 'plans')
+    setPrepaidOpen(true)
   }
 
   function openOverage(message) {
-    setOverageNotice(message || 'Your included requests are used up. Buy extra requests to continue.')
+    setOverageNotice('')
     setOverageError('')
-    setOverageFocus(true)
-    setPaywall(true)
+    setOverageFocus(false)
+    setPaywall(false)
+    setPrepaidTab('plans')
+    setPrepaidNotice(message || 'Your included requests are used up. Buy a prepaid pass to add more included requests.')
+    setPrepaidOpen(true)
   }
 
   async function loadOverage() {
@@ -431,12 +445,12 @@ export default function ChatApp() {
       <label>PASSWORD<input type="password" autoComplete="new-password" placeholder="At least 8 characters" value={signup.password} onChange={e => setSignup({ ...signup, password: e.target.value })} required minLength={8} maxLength={72} /></label>
       {error && <div className="chat-error" role="alert">{error}</div>}
       <button className="chat-primary" disabled={!signup.name || !signup.email || signup.password.length < 8}>Create account <ArrowUp size={15}/></button>
-      <small className="chat-signup-note">5 free requests included. Then Pro ₹499/month or Enterprise ₹1,999/month. Payments are handled securely by Razorpay.</small>
+      <small className="chat-signup-note">5 free requests included. Then Pro {formatRupees(PLAN_FEES_PAISE.pro / 100)}/month ({formatCount(PLAN_INCLUDED_REQUESTS.pro)} requests) or Enterprise {formatRupees(PLAN_FEES_PAISE.enterprise / 100)}/month ({formatCount(PLAN_INCLUDED_REQUESTS.enterprise)} requests). Passes are prepaid by direct UPI — no card needed.</small>
     </form>}
   </div></main>
 
   return <main className="chat-shell"><aside className="chat-sidebar"><div className="chat-logo"><Logo size={26} subtitle="CHAT" /></div><button className="chat-new" onClick={newConversation}><MessageSquarePlus size={15}/> New chat</button><div className="chat-history-label">RECENT</div><div className="chat-history">{conversations.map(c => <div className={`chat-history-row ${conversation?.id === c.id ? 'selected' : ''}`} key={c.id}><button onClick={() => openConversation(c.id)}>{c.title}</button><button aria-label="Delete conversation" onClick={() => removeConversation(c.id)}><Trash2 size={13}/></button></div>)}</div><div className="chat-profile"><div className="chat-avatar">{user?.name?.[0] || 'U'}</div><div><b>{user?.name}</b><small>{user?.team}</small></div><button title="Sign out" onClick={clearSession}><LogOut size={15}/></button></div></aside>
-    <section className="chat-main"><header className="chat-top"><div><b>{conversation?.title || 'New conversation'}</b><small>{user?.team} workspace{billing?.unlimited ? ' · unlimited' : ''}</small></div><div className="chat-top-actions"><button type="button" className="chat-keys-btn" onClick={openApiKeys}><KeyRound size={13}/> <span>API keys</span></button><div className="chat-model" title={model === 'auto' ? 'Prism routes web search, reasoning, and code requests automatically.' : 'You picked this mode manually.'}><WandSparkles size={14}/><select value={model} onChange={e => setModel(e.target.value)}>{allowed.map(x => <option key={x} value={x}>{MODEL_LABELS[x] || x}</option>)}</select><ChevronDown size={13}/></div></div></header>
+    <section className="chat-main"><header className="chat-top"><div><b>{conversation?.title || 'New conversation'}</b><small>{user?.team} workspace{billing?.unlimited ? ' · unlimited' : ''}</small></div><div className="chat-top-actions"><button type="button" className="chat-keys-btn" onClick={() => openPaywall('plans')}><CreditCard size={13}/> <span>Plans</span></button><button type="button" className="chat-keys-btn" onClick={openApiKeys}><KeyRound size={13}/> <span>API keys</span></button><div className="chat-model" title={model === 'auto' ? 'Prism routes web search, reasoning, and code requests automatically.' : 'You picked this mode manually.'}><WandSparkles size={14}/><select value={model} onChange={e => setModel(e.target.value)}>{allowed.map(x => <option key={x} value={x}>{MODEL_LABELS[x] || x}</option>)}</select><ChevronDown size={13}/></div></div></header>
       {billing?.subscription && <div className="chat-trial chat-trial-active"><ShieldCheck size={13}/> {String(billing.subscription.plan || 'Plan').replace(/^./, c => c.toUpperCase())} subscription active</div>}
       {selfServe && !billing?.subscription && !trialBlocked && <div className="chat-trial"><div><b>{trialRemaining} of {billing?.trial?.limit ?? 5} free requests left</b><span>Then choose a plan to keep chatting.</span></div><button type="button" onClick={openPaywall}>View plans</button></div>}
       {trialBlocked && <div className="chat-trial chat-trial-blocked"><div><b>Free demo complete</b><span>Subscribe to continue this conversation.</span></div><button type="button" onClick={openPaywall}>Choose a plan</button></div>}
@@ -456,14 +470,15 @@ export default function ChatApp() {
       <footer className="chat-disclaimer"><Check size={12}/> Responses can be inaccurate. Check important details.</footer>
     </section>
     {paywall && <Paywall billing={billing} plans={plans} busy={payBusy} notice={billingNotice} error={error} overage={overage} overageBusy={overageBusy} overageNotice={overageNotice} overageError={overageError} focusOverage={overageFocus} onClose={() => { setPaywall(false); setOverageFocus(false) }} onSubscribe={subscribe} onBuyOverage={buyOverage} onRefreshOverage={loadOverage}/>}
+    {prepaidOpen && <PrepaidBilling api={api} billing={billing} initialTab={prepaidTab} initialNotice={prepaidNotice} onClose={() => setPrepaidOpen(false)} onRefresh={refresh}/>}
     {keysOpen && <ApiKeysPanel status={apiKey} revealed={apiKeyValue} busy={keysBusy} error={keysError} notice={keysNotice} onClose={closeApiKeys} onGenerate={() => createApiKey('create')} onRotate={() => createApiKey('rotate')} onCopy={copyApiKey} onRefresh={loadApiKeys}/>}
   </main>
 }
 
 function Paywall({ billing, plans, busy, notice, error, overage, overageBusy, overageNotice, overageError, focusOverage, onClose, onSubscribe, onBuyOverage, onRefreshOverage }) {
   const features = plan => plan.id === 'enterprise'
-    ? ['Everything in Pro', 'Higher request limits', 'Priority routing for teams']
-    : ['Unlimited chat requests', 'Fast and smart routing', 'Conversation history']
+    ? [`${formatCount(plan.included_requests ?? PLAN_INCLUDED_REQUESTS.enterprise)} included requests / month`, 'Everything in Pro', 'Priority routing for teams']
+    : [`${formatCount(plan.included_requests ?? PLAN_INCLUDED_REQUESTS.pro)} included requests / month`, 'Fast and smart routing', 'Conversation history']
   const overageAmount = overage
     ? String(overage.currency || 'INR').toUpperCase() === 'INR'
       ? inr(overage.amount_paise)
@@ -474,7 +489,7 @@ function Paywall({ billing, plans, busy, notice, error, overage, overageBusy, ov
       <button type="button" className="chat-paywall-close" aria-label="Close plans" onClick={onClose}><X size={16}/></button>
       <div className="chat-paywall-icon"><Lock size={20}/></div>
       <h2 id="paywall-title">Keep the conversation going</h2>
-      <p>Your free demo is complete. Choose a plan to continue with unlimited chat. Cancel anytime.</p>
+      <p>Your free demo is complete. Choose a plan to continue. Cancel anytime.</p>
       {notice && <div className="chat-notice" role="status">{notice}</div>}
       {error && <div className="chat-error" role="alert">{error}</div>}
       <div className="chat-plans">{plans.map(plan => <article className={`chat-plan ${plan.id}`} key={plan.id}>

@@ -17,5 +17,5 @@ import java.util.Arrays;
    this.allowedOrigins=Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(origin->!origin.isBlank()).toArray(String[]::new);
  }
  @Override public void addInterceptors(InterceptorRegistry registry){registry.addInterceptor(auth).addPathPatterns("/admin/**");}
- @Override public void addCorsMappings(CorsRegistry registry){registry.addMapping("/**").allowedOrigins(allowedOrigins).allowedMethods("GET","POST","PATCH","DELETE","OPTIONS").allowedHeaders("*").exposedHeaders("x-prism-provider","x-prism-model","x-prism-model-creator","x-prism-model-family","x-prism-model-hidden","x-prism-tier","x-prism-cache","x-prism-fallback","x-prism-cost-usd","x-prism-request-id","x-prism-task","x-prism-conversation-id","x-prism-verified");}
+ @Override public void addCorsMappings(CorsRegistry registry){registry.addMapping("/**").allowedOrigins(allowedOrigins).allowedMethods("GET","POST","PUT","PATCH","DELETE","OPTIONS").allowedHeaders("*").exposedHeaders("x-prism-provider","x-prism-model","x-prism-model-creator","x-prism-model-family","x-prism-model-hidden","x-prism-tier","x-prism-cache","x-prism-fallback","x-prism-cost-usd","x-prism-request-id","x-prism-task","x-prism-conversation-id","x-prism-verified");}
 }
